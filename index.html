@@ -986,7 +986,8 @@ function showWorldBanner(id){const def=worldDef(id);if(id==='garden'){showZoneBa
 let worldMobStash={}; // worldId -> [serialised mob, ...] waiting in that world
 function mobTypeByKind(kind){return kind==='mecha'?MECHA_TYPE:MOB_TYPES.find(t=>t.kind===kind)||MOB_TYPES[0]}
 function serializeMob(m){return{kind:m.type.kind,rarity:m.rarity,boss:!!m.boss,hp:m.hp,maxHp:m.maxHp,x:m.x,y:m.y,portalCd:Math.max(0,m.portalCd||0),portalSeekCd:Math.max(0,m.portalSeekCd||0)}}
-function reviveMob(data,id){const type=mobTypeByKind(data.kind);const def=worldDef(id);const rarity=type.kind==='mecha'?UNIQUE_RARITY:sanitizeMobRarity(data.rarity);const mult=RARITIES[rarity].mult; // 🤖 every Mecha is ALWAYS Unique rarity, wherever it is restoredconst scale=data.boss?2.6:(type.kind==='mecha'?1.35:1);const maxHp=Math.max(1,Math.round(data.maxHp||30*type.hp*mult));
+function reviveMob(data,id){const type=mobTypeByKind(data.kind);const def=worldDef(id);const rarity=type.kind==='mecha'?UNIQUE_RARITY:sanitizeMobRarity(data.rarity);const mult=RARITIES[rarity].mult; // 🤖 every Mecha is ALWAYS Unique rarity, wherever it is restored
+ const scale=data.boss?2.6:(type.kind==='mecha'?1.35:1);const maxHp=Math.max(1,Math.round(data.maxHp||30*type.hp*mult));
  const mob={x:Math.max(50,Math.min(def.w-50,+data.x||def.w/2)),y:Math.max(50,Math.min(def.h-50,+data.y||def.h/2)),vx:0,vy:0,r:type.r*scale*(1+rarity*.04),type,rarity,maxHp,hp:Math.max(1,Math.min(maxHp,+data.hp||maxHp)),speed:type.speed*(data.boss?.45:1),dmg:8*type.dmg*mult*(data.boss?2.2:1),wander:Math.random()*Math.PI*2,wanderT:Math.random()*2,boss:!!data.boss,chasing:false,hitFlash:0,knockx:0,knocky:0,mechaAtkCd:0.4,portalCd:Math.max(2.5,+data.portalCd||0),portalSeek:null,portalSeekT:0,portalSeekCd:Math.max(0,+data.portalSeekCd||0)};collideWalls(mob);return mob}
 function stashCurrentWorldMobs(){const cur=mobs.filter(m=>m.hp>0&&canMobExistInWorld(m.type.kind,currentWorld)).slice(0,90).map(serializeMob); // 🫧🐚🦀 Bubble/Shell/Crab are never stashed outside the Ocean, 👁️ Evil Eye Beetles never outside the Pyramid, and only the two beetles are ever stashed in the Pyramid
  const prev=worldMobStash[currentWorld]||[];worldMobStash[currentWorld]=prev.concat(cur).slice(0,90)} // MERGE, don't overwrite: a mob that travelled INTO this world through a portal (e.g. a DYLXX-zone mob that went through the DYLXX portal into Garden Common while you are still in the Garden) is already waiting in this world's stash, and stashing the mobs around you must not wipe it out before restoreWorldMobs brings it back
@@ -1947,29 +1948,42 @@ function rescueKeyFor(d){return 'ardminflorr_original_rescue__acct_'+encodeURICo
 function preserveSaveCopy(d){if(!d||d.deleted||!d.player)return;try{const k=rescueKeyFor(d);if(!localStorage.getItem(k))localStorage.setItem(k,JSON.stringify(d))}catch(e){}} // keep a rescue copy before anything overwrites a richer save
 function recoveryFloorKey(){return currentAccount?'ardminflorr_original_recoveryfloor__acct_'+encodeURIComponent(currentAccount.key):null}
 function setRecoveryFloor(ts){try{const k=recoveryFloorKey();if(k)localStorage.setItem(k,String(Math.max(+localStorage.getItem(k)||0,+ts||0)))}catch(e){}}
-function readSaveRaw(){if(!currentAccount)return null;let own=null,backup=null;
+function readSaveRaw(){if(!currentAccount)return null;let own=null,backup=null,mirror=null;
  try{own=parseSave(localStorage.getItem(accountSaveKey()))}catch(e){}
- if(own&&own.deleted)return null; // Start fresh leaves a tombstone in this account's slot
  try{backup=parseSave(localStorage.getItem(accountSaveBackupKey()))}catch(e){}
- if(backup&&backup.deleted)backup=null;
-  if(backup&&own&&isFreshClobber(backup,own))return backup; // a richer backup beats a newer fresh save — never lose progress to a clobber
-  if(own&&backup&&isFreshClobber(own,backup))return own;
-  return (backup&&(!own||(+backup.savedAt||0)>(+own.savedAt||0)))?backup:own}
+ try{mirror=parseSave(mirrorCache[accountSaveKey()])}catch(e){} // 🍪 cookie/IndexedDB copy (see durable mirror below)
+ const tombAt=Math.max((own&&own.deleted)?(+own.savedAt||0):0,(mirror&&mirror.deleted)?(+mirror.savedAt||0):0);
+ const copies=[own,backup,mirror].filter(d=>d&&!d.deleted&&(+d.savedAt||0)>tombAt); // Start fresh leaves a tombstone — nothing older than it comes back
+ if(!copies.length)return null;
+ copies.sort((a,b)=>(+b.savedAt||0)-(+a.savedAt||0));
+ const newest=copies[0];
+ const richer=copies.find(d=>d!==newest&&isFreshClobber(d,newest)); // a richer copy beats a newer fresh save — never lose progress to a clobber
+ return richer||newest}
 function writeSaveData(data,force){if(!currentAccount)return false;const txt=JSON.stringify(data);
  let existing=null;try{const o=parseSave(localStorage.getItem(accountSaveKey())),b=parseSave(localStorage.getItem(accountSaveBackupKey()));existing=(o&&!o.deleted&&b&&!b.deleted)?(saveRichness(b)>saveRichness(o)?b:o):((o&&!o.deleted)?o:((b&&!b.deleted)?b:null))}catch(e){}
  const protectBackup=!!(existing&&isFreshClobber(existing,data)); // fresh/poor save must not clobber richer progress
  if(protectBackup)preserveSaveCopy(existing);
- try{localStorage.setItem(accountSaveKey(),txt)}catch(e){
+ let storedTxt=null;
+ try{localStorage.setItem(accountSaveKey(),txt);storedTxt=txt}catch(e){
   // Storage full/blocked: retry once without the ground drops (the biggest
   // optional part) before giving up — level/Bag/talents matter most.
-  try{const slim=Object.assign({},data,{drops:[]});localStorage.setItem(accountSaveKey(),JSON.stringify(slim))}catch(e2){return false}}
- try{const back=parseSave(localStorage.getItem(accountSaveKey()));if(!back||back.deleted||(+back.savedAt||0)!==(+data.savedAt||0))return false}catch(e){return false}
- if(!protectBackup||force){try{localStorage.setItem(accountSaveBackupKey(),localStorage.getItem(accountSaveKey()))}catch(e){}} // mirror, best-effort — unless that would overwrite much richer progress with a fresh save
+  try{const slim=Object.assign({},data,{drops:[]});storedTxt=JSON.stringify(slim);localStorage.setItem(accountSaveKey(),storedTxt)}catch(e2){storedTxt=null}}
+ if(storedTxt){try{const back=parseSave(localStorage.getItem(accountSaveKey()));if(!back||back.deleted||(+back.savedAt||0)!==(+data.savedAt||0))storedTxt=null}catch(e){storedTxt=null}}
+ if(!storedTxt){
+  // localStorage would not take it (cleared/blocked on close — the bug where
+  // closing the website app lost all progress): the cookie/IndexedDB mirror
+  // is a real save too, as long as it reads back verified.
+  if(protectBackup)return mirrorStore(accountSaveKey(),JSON.stringify(existing),true);
+  return mirrorStore(accountSaveKey(),txt,true)}
+ if(!protectBackup||force){try{localStorage.setItem(accountSaveBackupKey(),storedTxt)}catch(e){}} // backup mirror, best-effort — unless that would overwrite much richer progress with a fresh save
+ mirrorStore(accountSaveKey(),protectBackup?JSON.stringify(existing):storedTxt,mirrorForceNext||!!force); // 🍪 durable copy outside localStorage; a fresh clobber never replaces the richer mirrored progress
  return true}
 function saveGame(force){if(!currentAccount||(!startedOnce&&!rewardSaveReady))return false;const now=Date.now();if(!force&&now-lastSaveAt<1500)return false;
  try{const elapsedToSave=running?elapsed:(elapsedBefore||elapsed||0);const data={v:1,world:currentWorld,savedAt:now,score:score,kills:kills,deepest:deepest,elapsed:elapsedToSave,mechaFound:mechaFound,nicknamePrompted:nicknamePrompted,talentPoints:talentPoints,talents:talents,player:{x:player.x,y:player.y,hp:player.hp,maxHp:player.maxHp,level:player.level,xp:player.xp,xpNext:player.xpNext,name:player.name},petalSlots:petalSlots.map(p=>p?({rarity:p.rarity,style:p.style,magic:!!p.magic,hp:p.hp,loot:!!p.loot}):null),inventory:inventory.map(it=>({rarity:it.rarity,style:it.style,magic:!!it.magic,loot:!!it.loot})),riftSafe:riftSafe?JSON.parse(JSON.stringify(riftSafe)):null,drops:drops.slice(0,120).map(d=>({x:d.x,y:d.y,rarity:d.rarity,style:d.style,magic:!!d.magic,pinned:!!d.pinned}))};
-  if(!writeSaveData(data)){if(!saveWarned){saveWarned=true;toast('⚠️ This device would not save! Use 💾 SAVE CODE on the start screen to keep your progress safe.','#ff6b6b')}return false}
-  lastSaveAt=now;saveWarned=false;refreshSaveUI();return true}catch(e){return false}}
+  mirrorForceNext=!!force;
+  if(!writeSaveData(data)){mirrorForceNext=false;if(!saveWarned){saveWarned=true;toast('⚠️ This device would not save! Use 💾 SAVE CODE on the start screen to keep your progress safe.','#ff6b6b')}return false}
+  mirrorForceNext=false;
+  lastSaveAt=now;saveWarned=false;syncMirrorFromLocal(!!force);refreshSaveUI();return true}catch(e){return false}}
 function loadSavedGame(){const d=readSaveRaw();if(!d)return false;try{
  if(d.world&&worldDef(d.world))applyWorld(d.world); // resume in the world you saved in (walls, size and all)
  player.x=Math.max(30,Math.min(WORLD_W-30,+d.player.x||WORLD_W/2));player.y=Math.max(30,Math.min(WORLD_H-30,+d.player.y||900));
@@ -1995,6 +2009,163 @@ function loadSavedGame(){const d=readSaveRaw();if(!d)return false;try{
  if(currentWorld!=='rift'&&riftSafe)exitRiftNormal(true); // safety: never leave the safe petals stranded
  if(Array.isArray(d.drops))drops=d.drops.filter(dr=>dr&&RARITIES[dr.rarity]&&PETAL_STYLES[dr.style]).slice(0,120).map(dr=>({x:Math.max(40,Math.min(WORLD_W-40,+dr.x||player.x)),y:Math.max(40,Math.min(WORLD_H-40,+dr.y||player.y)),rarity:dr.rarity,style:dr.style,magic:!!dr.magic&&canBeMagic(dr.style),life:120,phase:Math.random()*Math.PI*2,age:0,pinned:!!dr.pinned}));
  startedOnce=true;saveLoaded=true;lastSaveAt=Date.now();cam.x=player.x;cam.y=player.y;return true}catch(e){return false}}
+// ---- 🍪 Durable mirror: cookies + IndexedDB (2026-12-29, "when you close
+// the website app and reopen, it will not save the progress") ----
+// localStorage alone is not durable enough: some browsers and in-app /
+// home-screen web views clear or block it when the app closes, so the
+// account and its progress were gone on reopen even though the game had
+// auto-saved. Every account record and save is now ALSO mirrored to
+// long-lived cookies (the player asked for cookies) and to IndexedDB,
+// and restored from whichever copy survives on boot/login. The newest
+// copy wins, a richer copy still beats a fresh clobber, and a Start-fresh
+// tombstone is mirrored too so deleted progress never resurrects. Cookies
+// are host-only and hold progress only — account password hashes are never
+// put in a cookie (they would be sent to the server on every page load);
+// accounts mirror to IndexedDB + localStorage, and if only the progress
+// cookie survives, re-creating the same username re-attaches it. Cookie values are
+// size-capped (they ride along on page loads); a very large Bag still
+// gets the IndexedDB + localStorage copies.
+const mirrorCache={},mirrorCacheAt={},mirrorCookieAt={},mirrorIdbValue={};
+let mirrorForceNext=false,mirrorIdbPromise=null;
+function mirrorHash(s){let h1=2166136261,h2=424242;for(let i=0;i<s.length;i++){h1^=s.charCodeAt(i);h1=Math.imul(h1,16777619)>>>0;h2=Math.imul(h2^h1,1597334677)>>>0}return h1.toString(36)+h2.toString(36)}
+function mirrorB64Encode(txt){return btoa(unescape(encodeURIComponent(txt))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+function mirrorB64Decode(b64){let s=String(b64||'').replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return decodeURIComponent(escape(atob(s)))}
+// Compact form for the cookie copy of a save: petal lists become tuples,
+// which shrinks a big Bag a lot. Verified by round-trip before use — if
+// anything does not expand back exactly, the raw save is stored instead.
+function compactPetalList(list,withHp){return (list||[]).map(it=>{if(!it)return null;const t=[it.rarity,it.style,it.magic?1:0,it.loot?1:0];if(withHp)t.push(+it.hp||0);return t})}
+function expandPetalList(list,withHp){return (list||[]).map(t=>{if(!t)return null;return withHp?{rarity:t[0],style:t[1],magic:!!t[2],hp:t[4],loot:!!t[3]}:{rarity:t[0],style:t[1],magic:!!t[2],loot:!!t[3]}})} // key order matches saveGame exactly, so the round-trip check passes
+function compactSaveTxt(txt){try{const d=parseSave(txt);if(!d||d.deleted)return null;
+ const c=Object.assign({},d,{petalSlots:compactPetalList(d.petalSlots,true),inventory:compactPetalList(d.inventory,false),
+  drops:(d.drops||[]).map(dr=>[dr.x,dr.y,dr.rarity,dr.style,dr.magic?1:0,dr.pinned?1:0]),
+  riftSafe:d.riftSafe?Object.assign({},d.riftSafe,{petalSlots:compactPetalList(d.riftSafe.petalSlots,true),inventory:compactPetalList(d.riftSafe.inventory,false)}):null});
+ const out=JSON.stringify({c:1,d:c});
+ return expandSaveTxt(out)===JSON.stringify(d)?out:null}catch(e){return null}}
+function expandSaveTxt(txt){try{const w=JSON.parse(txt);if(!w||w.c!==1||!w.d)return txt;const d=w.d;
+ d.petalSlots=expandPetalList(d.petalSlots,true);d.inventory=expandPetalList(d.inventory,false);
+ d.drops=(d.drops||[]).map(t=>({x:t[0],y:t[1],rarity:t[2],style:t[3],magic:!!t[4],pinned:!!t[5]}));
+ if(d.riftSafe){d.riftSafe.petalSlots=expandPetalList(d.riftSafe.petalSlots,true);d.riftSafe.inventory=expandPetalList(d.riftSafe.inventory,false)}
+ return JSON.stringify(d)}catch(e){return txt}}
+function mirrorCookieBase(key){return 'ardmin_m_'+mirrorHash(key)}
+function mirrorCookieAttrs(maxAge){let a='; Path=/; Max-Age='+maxAge+'; SameSite=Lax';
+ try{if(location.protocol==='https:')a+='; Secure'}catch(e){} // host-only cookie: never sent to other subdomains
+ return a}
+function readAllCookies(){const out={};try{const raw=document.cookie||'';for(const part of raw.split(';')){const i=part.indexOf('=');if(i>0)out[part.slice(0,i).trim()]=part.slice(i+1).trim()}}catch(e){}return out}
+function readCookieMirror(key){try{const jar=readAllCookies(),base=mirrorCookieBase(key);
+ const n=parseInt(jar[base+'_n']||'0',10);if(!n||n>12)return null;
+ let enc='';for(let i=0;i<n;i++){if(jar[base+'_'+i]==null)return null;enc+=jar[base+'_'+i]}
+ const env=JSON.parse(mirrorB64Decode(enc));
+ if(!env||env.k!==key||typeof env.v!=='string')return null;
+ return{value:env.c?expandSaveTxt(env.v):env.v,at:+env.t||0}}catch(e){return null}}
+function writeCookieMirror(key,value,force){
+ const now=Date.now();
+ if(!force&&mirrorCookieAt[key]&&now-mirrorCookieAt[key]<8000)return false; // autosave is every 2s; cookies refresh at most every 8s, and always on close/logout
+ try{const compact=compactSaveTxt(value);
+  const env=JSON.stringify({k:key,v:compact||value,c:compact?1:0,t:now});
+  const enc=mirrorB64Encode(env);
+  if(enc.length>10000)return false; // too big for a cookie header — IndexedDB/localStorage still hold it, and the older cookie copy stays as a fallback
+  const base=mirrorCookieBase(key),jar=readAllCookies(),oldN=parseInt(jar[base+'_n']||'0',10)||0;
+  const chunks=[];for(let i=0;i<enc.length;i+=3200)chunks.push(enc.slice(i,i+3200));
+  chunks.forEach((ch,i)=>{document.cookie=base+'_'+i+'='+ch+mirrorCookieAttrs(34560000)}); // 400 days, refreshed on every save
+  document.cookie=base+'_n='+chunks.length+mirrorCookieAttrs(34560000);
+  for(let i=chunks.length;i<oldN;i++)document.cookie=base+'_'+i+'='+mirrorCookieAttrs(0);
+  const back=readCookieMirror(key);
+  if(back&&back.value===value){mirrorCookieAt[key]=now;return true}
+  return false}catch(e){return false}}
+function mirrorIdbOpen(){return new Promise(resolve=>{try{
+ if(!window.indexedDB)return resolve(null);
+ const req=indexedDB.open('ardminflor_mirror_v1',1);
+ req.onupgradeneeded=()=>{try{req.result.createObjectStore('kv')}catch(e){}};
+ req.onsuccess=()=>resolve(req.result);req.onerror=()=>resolve(null);req.onblocked=()=>resolve(null);
+ setTimeout(()=>resolve(null),3000)}catch(e){resolve(null)}})}
+function mirrorIdbPut(key,value){if(mirrorIdbValue[key]===value)return;mirrorIdbValue[key]=value;
+ mirrorIdbOpen().then(db=>{if(!db)return;try{const tx=db.transaction('kv','readwrite');tx.objectStore('kv').put({v:value,t:Date.now()},key);tx.oncomplete=()=>db.close();tx.onerror=()=>db.close()}catch(e){try{db.close()}catch(_){}}})}
+// Mirror one key/value everywhere. Returns true only when the cookie copy
+// was written and read back verified (the close/reopen-proof copy).
+function mirrorStore(key,value,force){if(!key||typeof value!=='string')return false;
+ const at=Date.now();
+ if(mirrorCache[key]!==value||force){mirrorCache[key]=value;mirrorCacheAt[key]=at;mirrorIdbPut(key,value)}
+ if(key===ACCOUNTS_KEY)return false; // 🔐 password hashes never go in a cookie — IndexedDB/localStorage only
+ return writeCookieMirror(key,value,!!force)}
+// Decide whether a surviving mirror copy should replace the cached one,
+// then put it back into localStorage where the game reads it — without
+// ever letting an older/poorer copy overwrite newer/richer progress.
+function applyMirrorCandidate(key,value,at){
+ if(!key||typeof value!=='string')return;
+ const cached=mirrorCache[key];
+ if(cached!==value){
+  let take=cached==null;
+  if(!take){
+   const candSave=parseSave(value),cacheSave=parseSave(cached);
+   if(candSave&&cacheSave)take=isFreshClobber(candSave,cacheSave)||((+candSave.savedAt||0)>=(+cacheSave.savedAt||0)&&!isFreshClobber(cacheSave,candSave));
+   else if(key===ACCOUNTS_KEY){const a=parseAccounts(value),b=parseAccounts(cached);take=!!a&&(!b||a.updatedAt>b.updatedAt||Object.keys(a.users).length>Object.keys(b.users).length)}
+   else take=(+at||0)>=(mirrorCacheAt[key]||0)}
+  if(take){mirrorCache[key]=value;mirrorCacheAt[key]=+at||Date.now()}}
+ // Restore into localStorage (best-effort; the cache copy is read directly
+ // too, so the game still works if localStorage itself is blocked).
+ try{const local=localStorage.getItem(key);
+  if(local===value)return;
+  const candSave=parseSave(value);
+  if(candSave&&!candSave.deleted){
+   const localSave=parseSave(local);
+   if(localSave&&!localSave.deleted){
+    if(isFreshClobber(localSave,candSave))return; // local progress is much richer — keep it
+    if((+localSave.savedAt||0)>(+candSave.savedAt||0)&&!isFreshClobber(candSave,localSave)){
+     // Newer local save wins the main slot; park the mirror copy in the
+     // backup slot only if it beats what is already there.
+     const bak=parseSave(localStorage.getItem(key+'_backup'));
+     if(!bak||bak.deleted||(+candSave.savedAt||0)>=(+bak.savedAt||0)||isMuchRicher(candSave,bak))localStorage.setItem(key+'_backup',value);
+     return}}
+   localStorage.setItem(key,value);
+   const bak=parseSave(localStorage.getItem(key+'_backup'));
+   if(!bak||bak.deleted||(+candSave.savedAt||0)>=(+bak.savedAt||0))localStorage.setItem(key+'_backup',value);
+   return}
+  if(candSave&&candSave.deleted){ // Start-fresh tombstone: only a newer tombstone replaces progress
+   const localSave=parseSave(local);
+   if(!localSave||(+candSave.savedAt||0)>=(+localSave.savedAt||0)){localStorage.setItem(key,value);localStorage.removeItem(key+'_backup')}
+   return}
+  if(key===ACCOUNTS_KEY){
+   const cand=parseAccounts(value),loc=parseAccounts(local);
+   if(cand&&(!loc||cand.updatedAt>loc.updatedAt||Object.keys(cand.users).length>Object.keys(loc.users).length)){
+    if(!loc)localStorage.setItem(key,value);
+    localStorage.setItem(key+'_backup',value)} // readAccounts merges both slots, newest per account
+   return}
+  if(local==null)localStorage.setItem(key,value)}catch(e){}}
+function restoreCookieMirrors(){try{const jar=readAllCookies();
+ for(const name of Object.keys(jar)){if(name.indexOf('ardmin_m_')!==0||name.slice(-2)!=='_n')continue;
+  const base=name.slice(0,-2),n=parseInt(jar[name]||'0',10);if(!n||n>12)continue;
+  let enc='';let ok=true;for(let i=0;i<n;i++){if(jar[base+'_'+i]==null){ok=false;break}enc+=jar[base+'_'+i]}
+  if(!ok)continue;
+  try{const env=JSON.parse(mirrorB64Decode(enc));
+   if(env&&typeof env.k==='string'&&typeof env.v==='string'&&env.k!==ACCOUNTS_KEY)applyMirrorCandidate(env.k,env.c?expandSaveTxt(env.v):env.v,+env.t||0)}catch(e){}}}catch(e){}} // account records are never read from cookies
+function restoreIdbMirrors(){
+ if(mirrorIdbPromise)return mirrorIdbPromise;
+ mirrorIdbPromise=mirrorIdbOpen().then(db=>new Promise(resolve=>{
+  if(!db)return resolve(false);
+  try{const tx=db.transaction('kv','readonly'),store=tx.objectStore('kv');
+   const keysReq=store.getAllKeys(),valsReq=store.getAll();let keys=null,vals=null;
+   const done=()=>{if(keys&&vals){keys.forEach((k,i)=>{const rec=vals[i];
+     if(rec&&typeof rec.v==='string'){mirrorIdbValue[k]=rec.v;applyMirrorCandidate(k,rec.v,+rec.t||0)}});
+    try{db.close()}catch(e){}resolve(true)}};
+   keysReq.onsuccess=()=>{keys=keysReq.result||[];done()};
+   valsReq.onsuccess=()=>{vals=valsReq.result||[];done()};
+   tx.onerror=()=>{try{db.close()}catch(e){}resolve(false)};
+   setTimeout(()=>resolve(false),3000)}catch(e){try{db.close()}catch(_){}resolve(false)}}));
+ return mirrorIdbPromise}
+// Push the current account + progress + small device records into the mirror.
+function syncMirrorFromLocal(force){try{
+ const keys=[ACCOUNTS_KEY,REDEEMED_KEY,REWARD_LOCK_KEY];
+ if(currentAccount){keys.push(RESTORE_SOAP_STAR_KEY);const rf=recoveryFloorKey();if(rf)keys.push(rf)}
+ for(const k of keys){let v=null;try{v=localStorage.getItem(k)}catch(e){}
+  if(v==null&&mirrorCache[k]!=null)v=mirrorCache[k];
+  if(v!=null)mirrorStore(k,v,!!force)}
+ if(currentAccount){const best=readSaveRaw();let v=best?JSON.stringify(best):null;
+  if(v==null){try{v=localStorage.getItem(accountSaveKey())}catch(e){}} // tombstone or not-yet-played
+  if(v!=null)mirrorStore(accountSaveKey(),v,!!force)}}catch(e){}}
+function requestPersistentStorage(){try{
+ if(navigator.storage&&navigator.storage.persist&&navigator.storage.persisted)
+  navigator.storage.persisted().then(p=>{if(!p)return navigator.storage.persist()}).catch(()=>{})}catch(e){}}
+// ---- end durable mirror ----
 function refreshSaveUI(){const box=document.getElementById('saveInfo');const freshBtn=document.getElementById('newGameBtn');const playBtn=document.getElementById('playBtn');const d=readSaveRaw();
  if(!d){if(box)box.classList.add('hidden');if(freshBtn)freshBtn.classList.add('hidden');if(playBtn)playBtn.innerHTML='▶ &nbsp;PLAY — Start Game';return}
  const p=d.player;const when=new Date(d.savedAt);const whenTxt=isNaN(when)?'':when.toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
@@ -2024,6 +2195,7 @@ function logoutGame(){if(!currentAccount)return;
   refreshSaveUI();
   const box=document.getElementById('saveInfo');if(box){box.classList.remove('hidden');box.classList.add('saveWarn');box.innerHTML='⚠️ <b>Oh no — this device would not save your progress!</b><br>Tap 💾 <b>SAVE CODE</b> below and copy your save code somewhere safe, so you can paste it back and keep your level, petals and Bag.'}openSaveCodeBox(true);
   beep(420,.15,'sine',.07);return}
+ syncMirrorFromLocal(true); // 🍪 account + progress into cookies/IndexedDB before logging out
  const name=currentAccount.name;currentAccount=null;loggedOutMsg=false;
  resetState();updateAccountUI();
  showLogin('👋 Logged out, <span class="acctName">'+escHtml(name)+'</span> — your progress is saved in your account. Log in to play again!',true);
@@ -2038,7 +2210,8 @@ function resetState(){
  thrownShell=null;riftSafe=null;allies=[];deathSpot=null;resetPetals();inventory=[];drops=[];mobs=[];worldMobStash={};particles=[];floats=[];mechaBeams=[];cam.x=player.x;cam.y=player.y;currentZone=-1;
  for(let i=0;i<18;i++)spawnMob(false);
  renderPetalBar();renderInventory();updateHUD();updateNicknameUI();refreshSaveUI();draw()}
-function startFreshGame(){if(!currentAccount)return;try{localStorage.setItem(accountSaveKey(),JSON.stringify({v:1,deleted:true,savedAt:Date.now()}));localStorage.removeItem(accountSaveBackupKey());const rp='ardminflorr_original_rescue__acct_'+encodeURIComponent(currentAccount.key)+'_';for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k&&k.indexOf(rp)===0)localStorage.removeItem(k)}setRecoveryFloor(Date.now())}catch(e){} // tombstone in THIS account's slot only — other accounts keep their progress, and recovery never resurrects an intentional fresh start
+function startFreshGame(){if(!currentAccount)return;const tombTxt=JSON.stringify({v:1,deleted:true,savedAt:Date.now()});try{localStorage.setItem(accountSaveKey(),tombTxt);localStorage.removeItem(accountSaveBackupKey());const rp='ardminflorr_original_rescue__acct_'+encodeURIComponent(currentAccount.key)+'_';for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k&&k.indexOf(rp)===0)localStorage.removeItem(k)}setRecoveryFloor(Date.now())}catch(e){} mirrorStore(accountSaveKey(),tombTxt,true);syncMirrorFromLocal(true); // 🍪 tombstone mirrored too — closing/reopening must not resurrect deleted progress
+ // tombstone in THIS account's slot only — other accounts keep their progress, and recovery never resurrects an intentional fresh start
  resetState()}
 document.getElementById('logoutBtn').onclick=()=>logoutGame();
 document.getElementById('logoutBtn2').onclick=()=>logoutGame();
@@ -2047,10 +2220,12 @@ let freshArmed=false,freshArmTimer=null;
 document.getElementById('newGameBtn').onclick=e=>{const b=e.currentTarget;
  if(!freshArmed){freshArmed=true;b.textContent='⚠️ Tap again to REALLY delete your saved progress!';clearTimeout(freshArmTimer);freshArmTimer=setTimeout(()=>{freshArmed=false;b.innerHTML='↺ &nbsp;Start fresh — delete saved progress'},4000);return}
  freshArmed=false;clearTimeout(freshArmTimer);b.innerHTML='↺ &nbsp;Start fresh — delete saved progress';startFreshGame()};
-addEventListener('beforeunload',()=>saveGame(true));
-addEventListener('pagehide',()=>saveGame(true));
-document.addEventListener('visibilitychange',()=>{if(document.hidden)saveGame(true)});
-setInterval(()=>{if(running&&!paused&&!dead)saveGame(false)},2000);
+function saveBeforeClose(){try{saveGame(true)}catch(e){} try{syncMirrorFromLocal(true)}catch(e){}} // 🍪 last chance before the app closes: save + force the cookie/IndexedDB mirror
+addEventListener('beforeunload',saveBeforeClose);
+addEventListener('pagehide',saveBeforeClose);
+document.addEventListener('freeze',saveBeforeClose);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)saveBeforeClose()});
+setInterval(()=>{if(running||paused||dead)saveGame(false)},2000);
 
 // ---- 💾 Save Code: copy/paste backup of the whole save ----
 // Works even if this device/browser clears its storage between visits:
@@ -2078,7 +2253,7 @@ document.getElementById('saveCodeLoadBtn').onclick=()=>{const ta=document.getEle
  if(!d){msg.textContent='🤔 That does not look like a save code. Paste the whole code — it starts with ARDMIN-SAVE- — then tap Load again.';return}
  d.savedAt=Date.now();
  if(!writeSaveData(d,true)){msg.textContent='⚠️ This device would not store the save. Keep your code safe and try loading it again.';return}
- setRecoveryFloor(Date.now());hideRecoveryOffer();
+ setRecoveryFloor(Date.now());syncMirrorFromLocal(true);hideRecoveryOffer();
  loggedOutMsg=false;
  if(loadSavedGame()){renderPetalBar();renderInventory();updateHUD();updateNicknameUI();updateTalentBadge();refreshSaveUI();draw();
   msg.textContent='🎉 Progress loaded! Welcome back, '+player.name+' — ⭐ Level '+player.level+' · 🏆 Score '+fmt(score)+' · 🎒 Bag: '+inventory.length+' petals. Press CONTINUE to play!';
@@ -2159,6 +2334,7 @@ function parseAccounts(raw){try{const d=JSON.parse(raw||'null');if(!d||!d.users|
 function persistAccounts(store){const txt=JSON.stringify(store);let ok=false;
  for(const k of [ACCOUNTS_KEY,ACCOUNTS_BACKUP_KEY]){try{localStorage.setItem(k,txt);const back=parseAccounts(localStorage.getItem(k));
   if(back&&Object.keys(store.users).every(u=>back.users[u]&&back.users[u].hash===store.users[u].hash))ok=true}catch(e){}}
+ mirrorStore(ACCOUNTS_KEY,txt,true); // IndexedDB copy (never a cookie — password hashes stay off the wire)
  return ok} // verified read-back in at least one slot — never claim "saved" blindly
 function readAccounts(){
  // Merge every surviving copy of THIS version's account list — new slot,
@@ -2168,6 +2344,7 @@ function readAccounts(){
  // half-failed write can never resurrect stale records or lose accounts.
  const found=[];
  for(const k of [LEGACY_ACCOUNTS_KEY,ACCOUNTS_BACKUP_KEY,ACCOUNTS_KEY]){try{const d=parseAccounts(localStorage.getItem(k));if(d)found.push(d)}catch(e){}}
+ try{const d=parseAccounts(mirrorCache[ACCOUNTS_KEY]);if(d)found.push(d)}catch(e){} // 🍪 cookie/IndexedDB account copy
  found.sort((a,b)=>a.updatedAt-b.updatedAt);
  const merged={users:{},adopted:false,lastUser:'',updatedAt:0};
  for(const d of found){Object.assign(merged.users,d.users);merged.adopted=merged.adopted||d.adopted;
@@ -2181,7 +2358,9 @@ function writeAccounts(store){store.updatedAt=Date.now();return persistAccounts(
 // above, or storage eviction). The progress itself is still on the device —
 // re-creating the account with the same username re-attaches it.
 function saveSlotKeyFor(key){return 'ardminflorr_original_save_v2__acct_'+encodeURIComponent(key)}
-function orphanSaveFor(key){let best=null;for(const k of [saveSlotKeyFor(key),saveSlotKeyFor(key)+'_backup','ardminflorr_save_v1__acct_'+encodeURIComponent(key),'ardminflorr_save_v1__acct_'+encodeURIComponent(key)+'_backup']){try{const d=parseSave(localStorage.getItem(k));if(d&&!d.deleted&&(!best||saveRichness(d)>saveRichness(best)))best=d}catch(e){}}return best} // both versions' slots for this username; richest surviving copy wins
+function orphanSaveFor(key){let best=null;for(const k of [saveSlotKeyFor(key),saveSlotKeyFor(key)+'_backup','ardminflorr_save_v1__acct_'+encodeURIComponent(key),'ardminflorr_save_v1__acct_'+encodeURIComponent(key)+'_backup']){try{const d=parseSave(localStorage.getItem(k));if(d&&!d.deleted&&(!best||saveRichness(d)>saveRichness(best)))best=d}catch(e){}}
+ try{const d=parseSave(mirrorCache[saveSlotKeyFor(key)]);if(d&&!d.deleted&&(!best||saveRichness(d)>saveRichness(best)))best=d}catch(e){} // 🍪 mirrored progress re-attaches too
+ return best} // both versions' slots for this username; richest surviving copy wins
 function orphanAccountKeys(store){const out=[];try{for(const prefix of ['ardminflorr_original_save_v2__acct_','ardminflorr_save_v1__acct_']){
  for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!k||k.indexOf(prefix)!==0||k.slice(-7)==='_backup')continue;
   let key='';try{key=decodeURIComponent(k.slice(prefix.length))}catch(e){continue}
@@ -2194,18 +2373,25 @@ function scanSavedProgress(){const out=[];const stores=[localStorage];try{if(win
  for(const store of stores){try{for(let i=0;i<store.length;i++){const k=store.key(i);if(!k||k.indexOf('ardmin')<0)continue;let raw=null;try{raw=store.getItem(k)}catch(e){continue}if(!raw)continue;
   let d=parseSave(raw);if((!d||d.deleted)&&raw.indexOf('ARDMIN-SAVE-')>=0)d=decodeSaveCode(raw);
   if(d&&!d.deleted&&d.player)out.push({key:k,data:d,richness:saveRichness(d)})}}catch(e){}}
+ try{for(const k of Object.keys(mirrorCache)){if(k.indexOf('ardmin')<0)continue;const d=parseSave(mirrorCache[k]);
+  if(d&&!d.deleted&&d.player&&!out.some(c=>c.key===k&&(+c.data.savedAt||0)===(+d.savedAt||0)))out.push({key:k,data:d,richness:saveRichness(d)})}}catch(e){} // 🍪 mirrored saves count for recovery too
  out.sort((a,b)=>b.richness-a.richness);return out}
 function candidateOwner(k){let m=String(k).match(/ardminflorr_original_rescue__acct_(.+)_\d+$/);if(!m)m=String(k).match(/__acct_(.+?)(_backup)?$/);if(!m)return null;try{return decodeURIComponent(m[1])}catch(e){return m[1]}}
 let pendingRecoveryOffer=null;
 function describeSave(d){const lvl=(d.player&&d.player.level)||1;const mr=saveMaxRarity(d);return '⭐ Level '+lvl+' · 🎒 Bag: '+((d.inventory||[]).length)+' petals'+(hasDylxxSoapStar(d)?' · ⭐ DYLXX Soap Star':'')+(mr>=0?' · rarest petal: '+((typeof RARITIES!=='undefined'&&RARITIES[mr])?RARITIES[mr].name:mr):'')}
 function restoreRecoveredSave(cand){const own=readSaveRaw();if(own)preserveSaveCopy(own); // keep the save being replaced, just in case
  const data=Object.assign({},cand.data,{savedAt:Date.now()});const txt=JSON.stringify(data);
+ let stored=false;
  try{localStorage.setItem(accountSaveKey(),txt);localStorage.setItem(accountSaveBackupKey(),txt);
-  const back=parseSave(localStorage.getItem(accountSaveKey()));if(!back||back.deleted)return false}catch(e){return false}
- setRecoveryFloor(cand.data.savedAt||Date.now());return true}
+  const back=parseSave(localStorage.getItem(accountSaveKey()));stored=!!(back&&!back.deleted)}catch(e){}
+ if(mirrorStore(accountSaveKey(),txt,true))stored=true; // 🍪 recovered progress mirrored so it survives the next close too
+ if(!stored)return false;
+ setRecoveryFloor(cand.data.savedAt||Date.now());syncMirrorFromLocal(true);return true}
 function recoverOrphanProgress(){if(!currentAccount)return null;pendingRecoveryOffer=null;
  let tombstoneAt=0;try{const o=parseSave(localStorage.getItem(accountSaveKey()));if(o&&o.deleted)tombstoneAt=+o.savedAt||0}catch(e){}
+ try{const o=parseSave(mirrorCache[accountSaveKey()]);if(o&&o.deleted)tombstoneAt=Math.max(tombstoneAt,+o.savedAt||0)}catch(e){}
  let floor=0;try{floor=+localStorage.getItem(recoveryFloorKey())||0}catch(e){}
+ try{floor=Math.max(floor,+mirrorCache[recoveryFloorKey()]||0)}catch(e){}
  const cutoff=Math.max(tombstoneAt,floor); // never resurrect progress from before an intentional fresh start / explicit load / earlier recovery
  const own=readSaveRaw();const store=readAccounts();
  const cands=scanSavedProgress().filter(c=>c.key!==accountSaveKey()&&c.key!==accountSaveBackupKey()&&(+c.data.savedAt||0)>cutoff&&isMuchRicher(c.data,own));
@@ -2239,7 +2425,7 @@ function setAcctMode(mode){acctMode=mode;
  document.getElementById('confirmRow').classList.toggle('hidden',mode!=='create');
  document.getElementById('acctSubmitBtn').innerHTML=mode==='create'?'🌱 &nbsp;CREATE ACCOUNT &amp; PLAY':'🔑 &nbsp;LOG IN &amp; PLAY';
  document.getElementById('acctPassword').setAttribute('autocomplete',mode==='create'?'new-password':'current-password')}
-function showLogin(msgHtml,ok){const store=readAccounts();const hasUsers=Object.keys(store.users).length>0;
+function showLogin(msgHtml,ok){restoreCookieMirrors();const store=readAccounts();const hasUsers=Object.keys(store.users).length>0; // 🍪 bring the account back from the mirror if localStorage was cleared on close
  const orphans=hasUsers?[]:orphanAccountKeys(store);
  setAcctMode(hasUsers?'login':'create');
  if(orphans.length&&!msgHtml)msgHtml='🌸 We found saved progress on this device, but its account sign-in was lost. Create the account again with the same username and your progress will be waiting inside!';
@@ -2283,6 +2469,7 @@ function restoreKabDylxxSoapStar(){
  return true}
 function enterAccount(key,displayName,msgLoaded,msgFresh){
  currentAccount={name:displayName,key:key};
+ restoreCookieMirrors(); // 🍪 this account's mirrored progress, if localStorage lost it
  const store=readAccounts();store.lastUser=key;writeAccounts(store);
  document.getElementById('serverScreen').classList.add('hidden');
  document.getElementById('loginScreen').classList.add('hidden');
@@ -2294,12 +2481,14 @@ function enterAccount(key,displayName,msgLoaded,msgFresh){
  const soapStarRestored=restoreKabDylxxSoapStar(); // ⭐ one-time give-back of kab's lost DYLXX Soap Star (see above) — after recovery + load, so it only fills a real gap
  mobs=[];for(let i=0;i<18;i++)spawnMob(false); // mobs for the world we resumed in
  renderPetalBar();renderInventory();updateHUD();updateNicknameUI();updateTalentBadge();refreshSaveUI();updateAccountUI();draw();
+ syncMirrorFromLocal(true);requestPersistentStorage(); // 🍪 backfill cookies/IndexedDB for existing players on their first login after this update
  if(loaded)showWorldBanner(currentWorld);
  if(recovery&&recovery.offer)showRecoveryOffer(recovery.offer);
  if(soapStarRestored){const box=document.getElementById('saveInfo');if(box){box.classList.remove('hidden');box.innerHTML='⭐🎉 <b>Your DYLXX Soap Star is back, '+escHtml(currentAccount.name)+'!</b> Sorry it was lost — <b>1 DYLXX ⭐ Soap Star</b> is in your 🎒 Bag now. Open your Bag and tap it to equip it!<br>'+box.innerHTML;setTimeout(()=>box.scrollIntoView({block:'center'}),60)}} // scroll the good news into view — the toast sits under the start overlay
  const msg=soapStarRestored?('⭐🎉 Your DYLXX Soap Star is back! It is in your 🎒 Bag — open your Bag and tap it to equip it. Press CONTINUE to play!'):(recovery&&recovery.restored)?('🌸 We found your older saved progress on this device and put it back — '+describeSave(recovery.restored.data)+'! Press CONTINUE to keep playing.'):(loaded?msgLoaded:msgFresh);if(msg)toast(msg,soapStarRestored?'#7dd8ff':undefined,soapStarRestored?9000:undefined);
  beep(740,.12,'sine',.07);if(soapStarRestored){setTimeout(()=>beep(880,.14,'sine',.08),140);setTimeout(()=>beep(1174,.16,'sine',.08),280);setTimeout(()=>beep(1568,.24,'sine',.09),430)}}
 async function submitAccount(){
+ await restoreIdbMirrors();restoreCookieMirrors(); // 🍪 account/progress restored from IndexedDB+cookies before we check the password
  const nameRaw=document.getElementById('acctUsername').value.trim().replace(/\s+/g,' ');
  const pw=document.getElementById('acctPassword').value;
  const pw2=document.getElementById('acctPassword2').value;
@@ -3158,6 +3347,7 @@ function updateHUD(){document.getElementById('hpFill').style.width=Math.max(0,pl
 // initial paint behind start screen — always open every overlay scrolled to its top,
 // so the start title is the first thing seen (never the middle of the card)
 document.querySelectorAll('.overlay').forEach(o=>{o.scrollTop=0});
+restoreCookieMirrors();restoreIdbMirrors().then(()=>{try{if(!currentAccount&&bootDownloadDone&&!document.getElementById('loginScreen').classList.contains('hidden')&&!document.getElementById('acctPassword').value)showLogin()}catch(e){}}); // 🍪 restore account+progress from cookies/IndexedDB first — closing and reopening must not lose them
 applyWorld('garden');cam.x=player.x;cam.y=player.y;for(let i=0;i<18;i++)spawnMob(false);draw();renderPetalBar();renderInventory();updateHUD();updateNicknameUI();updateTalentBadge();refreshSaveUI();updateAccountUI();showServerPick(); // 🪧 pick a server + download 4.8 kB first, then 🔐 login — nobody plays until they log in
 </script>
 <script>
