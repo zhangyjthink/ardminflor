@@ -737,7 +737,6 @@ function mechaCanKillMob(m){return !!m&&m.hp>0&&m.type.kind!=='mecha'&&m.rarity>
 const UNIQUE_RARITY=8; // Unique rarity — petals + the 🤖 Mecha ONLY (every Mecha is always Unique; no other mob can be)
 const DYLXX_RARITY=11; // petal-only rarity index (crafted, or 🎁 reward-code claimed)
 const MOB_RARITIES=[0,1,2,3,4,5,6,7,9,10]; // every rarity a NORMAL mob can be (Unique 8 is Mecha-only, DYLXX 11 petal-only)
-function randomMobRarity(){return MOB_RARITIES[Math.floor(Math.random()*MOB_RARITIES.length)]}
 function sanitizeMobRarity(r){r=Math.max(0,Math.min(MAX_MOB_RARITY,+r||0));return r===UNIQUE_RARITY?UNIQUE_RARITY-1:r} // a saved/stashed non-Mecha Unique mob comes back as Super (Mechas are forced Unique in reviveMob)
 // Base drop level for a mob: ALWAYS the mob's own rarity — including in the deepest
 // (DYLXX) zone, where the mobs are DYLX, so their drops roll from DYLX level and can
@@ -752,9 +751,15 @@ const ZONE_BG=["#1db06a","#c9b93a","#5a67d8","#7b4bc4","#b03a30","#5aa9c9","#d63
 const ZONE_NAMES=RARITIES.map(r=>r.name+" Zone");
 
 // ---- Worlds ----
-// There are 7 WORLDS. Only the GARDEN has the 12 rarity zones (Common at the top →
-// DYLXX at the bottom) — every other world has NO zones at all: mobs there spawn at
-// completely RANDOM rarities (see spawnMob). The GARDEN has NO WALLS AT ALL —
+// There are 7 WORLDS. The GARDEN shows its 12 rarity zones openly (Common at the
+// top → DYLXX at the bottom). Every other world (Pyramid, Ocean, Rift, Hell,
+// Maze, Cliff) secretly has the same 12 depth bands stacked top → bottom across
+// its own height, and normal-mob spawn rarity follows the band the player is in
+// (see depthBandAt / spawnMob) — deeper = rarer, exactly like the Garden. This
+// is INVISIBLE to players: no Zones button/panel, zone banner or name, depth
+// meter, background or minimap stripes outside the Garden, and all player-facing
+// text keeps saying those worlds have no zones and mobs spawn randomly/mixed.
+// Do not surface the bands in any UI. The GARDEN has NO WALLS AT ALL —
 // it is completely open from Common down to DYLXX. Every OTHER world has RANDOM
 // WALLS scattered through it (solid — you and the mobs bump into them; the
 // Maze's walls form a maze).
@@ -955,9 +960,10 @@ function collideWalls(e){const cell=512;const cx=Math.floor(e.x/cell),cy=Math.fl
    else{const d=Math.sqrt(d2);e.x=nx+dx/d*e.r;e.y=ny+dy/d*e.r}}}}
 function applyWorld(id){const def=worldDef(id);if(!def)return;currentWorld=id;WORLD_W=def.w;WORLD_H=def.h;walls=genWalls(id);buildWallGrid();
  const dep=document.querySelector('.depth');if(dep)dep.style.display=id==='garden'?'':'none'; // the depth meter only makes sense in the Garden's stacked zones
- // ZONES ARE GARDEN-ONLY: outside the Garden there are no zones at all, so the
- // 🌸 Zones button and the whole Jump-to-a-Zone panel are hidden in every other
- // world (and any open state is cleared) — they only come back in the Garden.
+ // VISIBLE ZONE UI IS GARDEN-ONLY: the other worlds' depth bands are secret
+ // (see depthBandAt), so the 🌸 Zones button and the whole Jump-to-a-Zone panel
+ // are hidden in every other world (and any open state is cleared) — they only
+ // come back in the Garden, and nothing else may hint at the bands either.
  // This also keeps the DYLXX zone (and its 🌻 Garden Common portal, which only
  // exists in the Garden — see portalsForWorld) out of the other worlds.
  const zp=document.getElementById('zonesPanel');if(zp){if(id!=='garden'){zp.classList.remove('open');zp.style.display='none'}else zp.style.display=''}
@@ -1762,6 +1768,11 @@ let mobs=[], particles=[], floats=[], drops=[], inventory=[], mechaBeams=[], cam
 let spawnTimer=0, currentZone=-1, orbPingCd=0;
 
 function zoneAt(y){return Math.max(0,Math.min(11,Math.floor(y/ZONE_H)))}
+// Hidden depth band (0 = top/Common … 11 = bottom/DYLXX) for the CURRENT world:
+// the Garden's visible zones are ZONE_H tall; every other world is split into
+// the same 12 bands across its own height. Used ONLY to roll normal-mob spawn
+// rarity (spawnMob) — never shown to the player outside the Garden.
+function depthBandAt(y){const def=worldDef(currentWorld);const h=(def&&def.h)||WORLD_H;return Math.max(0,Math.min(11,Math.floor(y/(h/12))))}
 function fmt(n){return Math.round(n).toLocaleString('en-US')}
 function xpForRarity(r){return Math.round(3*Math.pow(2.35,r))}
 
@@ -1795,17 +1806,18 @@ function unequipOrb(i){const p=petalSlots[i];if(!p||p.style!==ORB_STYLE)return;p
 // so in the Unique zone mobs are mostly Super, in the DYLXX zone they are DYLX,
 // and a +1 roll from Super lands on Miracle (Unique is skipped, never spawned).
 function pickRarity(zone){const capped=Math.min(zone,MAX_MOB_RARITY);let t=MOB_RARITIES.indexOf(capped);if(t<0)t=MOB_RARITIES.indexOf(UNIQUE_RARITY-1);const roll=Math.random();const dt=roll<.62?0:roll<.82?-1:roll<.93?1:roll<.98?-2:2;return MOB_RARITIES[Math.max(0,Math.min(MOB_RARITIES.length-1,t+dt))]}
-function spawnMob(nearPlayer=true){const inGarden=currentWorld==='garden';const zone=inGarden?zoneAt(player.y):0;
+function spawnMob(nearPlayer=true){const inGarden=currentWorld==='garden';const zone=depthBandAt(player.y); // Garden: the visible zone; other worlds: the secret depth band at the player's depth
 // MECHA — a rare SPECIAL mob, not part of the normal pool: about 2.5% of spawns in the
 // Super zone and deeper (zone 7+) are a Mecha instead (2% in other worlds, never in
 // the Pyramid). Every Mecha is ALWAYS Unique rarity — it is the ONLY Unique mob —
 // wherever it spawns. Finding one — getting close enough to see it — permanently
 // unlocks Unique crafting at 100% (see updateMobs).
 const isMecha=currentWorld==='pyramid'?false:(inGarden?(zone>=7&&Math.random()<0.025):Math.random()<0.02); // 🔺 no Mecha in the Pyramid — only the two beetles live there (Unique crafting stays available in the other worlds)
-// In the Garden, normal-mob rarity follows the zone you're in. In every OTHER world
-// there are no zones, so it is rolled randomly — Common to DYLX, skipping Unique
-// (Mecha-only) and DYLXX (petal-only). A Mecha is always Unique (8).
-const rarity=isMecha?UNIQUE_RARITY:(inGarden?pickRarity(zone):randomMobRarity());
+// Normal-mob rarity follows the depth band you're in — the Garden's visible
+// zone there, the secret band in every other world — rolled by pickRarity, so
+// it skips Unique (Mecha-only) and DYLXX (petal-only: the deepest band spawns
+// DYLX mobs, the Unique band mostly Super). A Mecha is always Unique (8).
+const rarity=isMecha?UNIQUE_RARITY:pickRarity(zone);
 // 🫧🐚🦀 BUBBLES, SHELLS AND CRABS ONLY SPAWN IN THE OCEAN — no exceptions: those
 // kinds are in the spawn pool ONLY while currentWorld is the 🌊 Ocean. In the Garden
 // (every zone, Rare and deeper included) and in the Pyramid, Rift, Hell, Maze and
@@ -3088,7 +3100,7 @@ function loop(ts){if(!running||paused||dead)return;syncSize();const dt=Math.min(
   shopWasPlaying=worldWasPlaying=bookWasPlaying=chatWasPlaying=rewardWasPlaying=false;pendingNicknamePrompt=false;pendingMechaOpen=false;
   ['pauseScreen','craftScreen','talentScreen','shopScreen','worldScreen','mechaScreen','nicknameScreen','bookScreen','chatScreen','rewardScreen','changePwScreen'].forEach(id=>document.getElementById(id).classList.add('hidden'));
   for(const k in keys)keys[k]=false;mouse.down=false;mouse.rdown=false;touchAtk=false;touchDef=false;joyVec={x:0,y:0};joyId=null;knob.style.left='33px';knob.style.top='33px';
-  document.getElementById('deathHelp').textContent=currentWorld==='rift'?DEATH_HELP_RIFT:DEATH_HELP;document.getElementById('deathStats').textContent=`${player.name} · Score ${fmt(score)} · Kills ${kills} · Level ${player.level} · Deepest Y ${fmt(deepest)} (${RARITIES[zoneAt(deepest)].name} Zone)`;const _ds=document.getElementById('deathScreen');_ds.classList.remove('hidden');_ds.scrollTop=0;try{saveGame(true)}catch(e){}beep(140,.5,'sawtooth',.08)}
+  document.getElementById('deathHelp').textContent=currentWorld==='rift'?DEATH_HELP_RIFT:DEATH_HELP;document.getElementById('deathStats').textContent=`${player.name} · Score ${fmt(score)} · Kills ${kills} · Level ${player.level} · Deepest Y ${fmt(deepest)} (${currentWorld==='garden'?RARITIES[zoneAt(deepest)].name+' Zone':worldDef(currentWorld).name})`;const _ds=document.getElementById('deathScreen');_ds.classList.remove('hidden');_ds.scrollTop=0;try{saveGame(true)}catch(e){}beep(140,.5,'sawtooth',.08)}
  else if(pendingNicknamePrompt){draw();openNicknamePrompt()}
  else if(pendingMechaOpen){draw();openMechaCraft()}
  else requestAnimationFrame(loop);}
