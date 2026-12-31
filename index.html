@@ -752,17 +752,21 @@ const DYLXX_PORTAL={dest:'garden',x:GARDEN_W/2,y:11*ZONE_H+1200,r:56,spawn:{x:GA
 // EVERY other world has a portal too: one swirling portal back to the 🌻 Garden,
 // standing just below that world's centre — so no world is ever a dead end.
 // Coming through a Garden portal, you arrive in the MIDDLE of this portal
-// (portalArrivalForPlayer); the Worlds-panel travel button still drops you
-// at the world's centre spawn. The Rift ALSO keeps its own edge
-// portal (to the Ocean) — see portalPos().
+// (portalArrivalForPlayer), and the Worlds-panel travel button drops you in
+// the MIDDLE of a portal too (menuArrivalForPlayer) — never at the world's
+// centre spawn 300px above the portal row, which read as landing on TOP of
+// the portal. The Rift's Garden portal stands in the middle of its portal
+// row (Hell west, Garden centre, Pyramid east — see portalsForWorld), and
+// the Rift ALSO keeps its own edge portal (to the Ocean) — see portalPos().
 const HOME_PORTAL_WORLDS=['pyramid','ocean','hell','maze','cliff'];
 function homePortalPos(id){const d=worldDef(id);return{x:d.w/2,y:d.h/2+300,r:56}}
 // ---- Cross-world portals (each pair works BOTH ways) ----
 // Hell <-> Rift, Cliff <-> Ocean, and Pyramid <-> Rift. In Hell, Pyramid,
 // Cliff and Ocean the extra portal stands in the same row as that world's
-// Garden portal, 520px to its east. The Rift has no Garden portal, so its
-// two extra portals stand in a row south of its centre: Hell to the west
-// (-520) and Pyramid to the east (+520). Arriving in a world drops you at
+// Garden portal, 520px to its east. In the Rift the two cross portals stand
+// in a row south of its centre with its Garden portal between them: Hell to
+// the west (-520), Garden in the middle, Pyramid to the east (+520).
+// Arriving in a world drops you at
 // the MIDDLE of the matching cross portal at the far end, and portalGrace
 // stops it bouncing you straight back until you step clear.
 const CROSS_PORTAL_DESTS={pyramid:['rift'],ocean:['cliff'],rift:['hell','pyramid'],hell:['rift'],cliff:['ocean']};
@@ -774,7 +778,7 @@ function hexA(hex,a){const n=parseInt(hex.slice(1),16);return 'rgba('+((n>>16)&2
 // lets mob portal travel work out where a mob comes OUT in the world it travels
 // to (next to the portal there that leads back — see portalArrivalForMob).
 function portalsForWorld(id){if(id==='garden')return GARDEN_PORTALS.map(p=>{const d=worldDef(p.dest);return{dest:p.dest,x:p.x,y:p.y,r:p.r,color:d.accent,label:d.icon+' '+d.name}}).concat([{dest:'garden',x:DYLXX_PORTAL.x,y:DYLXX_PORTAL.y,r:DYLXX_PORTAL.r,color:worldDef('garden').accent,label:'🌻 Garden Common',spawn:{x:DYLXX_PORTAL.spawn.x,y:DYLXX_PORTAL.spawn.y},commonReturn:true}]);
- if(id==='rift'){const rd=worldDef('rift');const pp={x:rd.w-150,y:rd.h/2,r:56};return[{dest:'ocean',x:pp.x,y:pp.y,r:pp.r,color:'#c07dff',label:null,spawn:{x:170,y:worldDef('ocean').h/2}}].concat(crossPortalsFor('rift'))}
+ if(id==='rift'){const rd=worldDef('rift');const pp={x:rd.w-150,y:rd.h/2,r:56};const hp=homePortalPos(id);const g=worldDef('garden');return[{dest:'ocean',x:pp.x,y:pp.y,r:pp.r,color:'#c07dff',label:null,spawn:{x:170,y:worldDef('ocean').h/2}},{dest:'garden',x:hp.x,y:hp.y,r:hp.r,color:g.accent,label:g.icon+' '+g.name}].concat(crossPortalsFor('rift'))}
  if(HOME_PORTAL_WORLDS.includes(id)){const hp=homePortalPos(id);const g=worldDef('garden');return[{dest:'garden',x:hp.x,y:hp.y,r:hp.r,color:g.accent,label:g.icon+' '+g.name}].concat(crossPortalsFor(id))}
  return[]}
 function portalsHere(){return portalsForWorld(currentWorld)}
@@ -904,6 +908,7 @@ function genWalls(id){if(id==='garden')return[]; // 🌻 NO WALLS in the Garden 
   if(HOME_PORTAL_WORLDS.includes(id)){const hp=homePortalPos(id);if(Math.hypot(cxp-hp.x,cyp-hp.y)<340)continue} // keep that world's portal back to the Garden clear
   if(crossPortalsFor(id).some(cp=>Math.hypot(cxp-cp.x,cyp-cp.y)<340))continue; // keep every cross-world portal's clearing open
   if(id==='rift'&&Math.hypot(cxp-(Wd-150),cyp-Hd/2)<340)continue; // keep the rift's east edge clearing open
+  if(id==='rift'&&Math.hypot(cxp-Wd/2,cyp-(Hd/2+300))<340)continue; // keep the Rift's Garden portal (middle of its portal row) clear — you land in its exact middle, no wall may push you off it
   ws.push({x,y,w,h})}
  return ws}
 function buildWallGrid(){wallGrid={};const cell=512;walls.forEach(w=>{const x0=Math.floor(w.x/cell),x1=Math.floor((w.x+w.w)/cell),y0=Math.floor(w.y/cell),y1=Math.floor((w.y+w.h)/cell);for(let ix=x0;ix<=x1;ix++)for(let iy=y0;iy<=y1;iy++){const k=ix+','+iy;(wallGrid[k]=wallGrid[k]||[]).push(w)}})}
@@ -969,30 +974,64 @@ function sendMobThroughPortal(m,portal){if(!canMobExistInWorld(m.type.kind,porta
  const dest=portal.dest;const arr=portalArrivalForMob(dest,currentWorld,portal);const data=serializeMob(m);data.x=arr.x;data.y=arr.y;data.portalCd=5;data.portalSeekCd=25; // a mob that just travelled rests a while before it goes looking for another portal to wander into
  (worldMobStash[dest]=worldMobStash[dest]||[]).push(data);if(worldMobStash[dest].length>90)worldMobStash[dest].shift();
  for(let i=0;i<10;i++)particles.push({x:m.x,y:m.y,vx:(Math.random()-.5)*200,vy:(Math.random()-.5)*200,life:.4+Math.random()*.3,color:portal.color||'#7dd8ff',r:3+Math.random()*3});
- floats.push({x:m.x,y:m.y-m.r-18,txt:'🌀 '+(currentWorld==='pyramid'&&t.kind==='beetle'?'Mummified ':'')+m.type.name+' → '+(portal.commonReturn?'Garden Common':worldDef(dest).name)+'!',color:portal.color||'#7dd8ff',life:1.4,vy:-30})}
+ floats.push({x:m.x,y:m.y-m.r-18,txt:'🌀 '+(currentWorld==='pyramid'&&m.type.kind==='beetle'?'Mummified ':'')+m.type.name+' → '+(portal.commonReturn?'Garden Common':worldDef(dest).name)+'!',color:portal.color||'#7dd8ff',life:1.4,vy:-30})}
 // 🌀 PORTAL ARRIVAL — THE MIDDLE OF THE PORTAL (Wiww, 2026-12-30: "When you
-// spawn in the portal, you spawn at the top not the middle"): stepping into a
-// portal now puts you in the exact MIDDLE (centre) of the matching portal in
+// spawn in the portal, you spawn at the top not the middle", then after the
+// first fix, live: "I say you land on the top not the middle"): stepping into
+// a portal puts you in the exact MIDDLE (centre) of the matching portal in
 // the destination world — the one there that leads back here — for every
-// paired portal (Garden <-> Pyramid/Ocean/Hell/Maze/Cliff, Hell <-> Rift,
-// Cliff <-> Ocean, Pyramid <-> Rift). Portals with no matching portal at the
-// far end keep their designed landing spot: Garden -> Rift arrives at the
-// Rift's centre, the Rift's edge portal lands at the Ocean's west edge
-// mid-height (its `spawn`), and the DYLXX-zone portal lands in Garden Common
-// (its `spawn`). Standing in the middle must not bounce you straight back,
-// so a portal-centre arrival sets portalGrace: portals do not trigger at
-// all until you have stepped clear of every portal, then they work again —
-// step out and back in to travel back. Resuming a save while standing in a
-// portal sets the same grace (loadSavedGame), so logging back in where you
-// arrived never sends you straight back either.
-let portalGrace=false;
+// paired portal (Garden <-> Pyramid/Ocean/Hell/Maze/Cliff/Rift, Hell <->
+// Rift, Cliff <-> Ocean, Pyramid <-> Rift), and the Worlds-panel travel
+// button does the same (menuArrivalForPlayer). Two routes used to land you
+// 300px NORTH of the portal row — the world-centre spawn, with the portal
+// below you, which is exactly "on the top, not the middle": menu travel to
+// any world, and Garden -> Rift (the Rift had no Garden portal to arrive
+// in). Both are fixed: menu travel arrives in a portal middle, and the Rift
+// now has its Garden portal in the middle of its row, so Garden -> Rift
+// arrives in that portal's middle like every other Garden portal. The two
+// designed one-way landings keep their spots: the Rift's edge portal lands
+// at the Ocean's west edge mid-height (its `spawn`), and the DYLXX-zone
+// portal lands in Garden Common (its `spawn`).
+// LANDING HOLD: centre coordinates alone were not enough live, because the
+// steering you were holding to walk INTO the portal (joystick pushed up,
+// mouse/finger above screen centre, W held) kept driving you after arrival
+// and carried you straight to the portal's top rim before you could let go.
+// So every travelToWorld arrival now (a) clears the held movement input
+// (movement keys, joystick, mouse re-centred) and (b) pins you at the exact
+// landing spot for a short hold (see loop): at least 0.8s, and while you are
+// still holding a direction, until you let go (max 3s) — you visibly land
+// in the middle, then you steer away yourself. Standing in the middle must
+// not bounce you straight back either, so a portal-centre arrival sets
+// portalGrace: portals do not trigger at all until you have stepped clear
+// of every portal, then they work again — step out and back in to travel
+// back. Resuming a save while standing in a portal sets the same grace
+// (loadSavedGame), so logging back in where you arrived never sends you
+// straight back either.
+let portalGrace=false,portalHoldT=0,portalHoldTotal=0,portalHoldX=0,portalHoldY=0;
 function portalArrivalForPlayer(fromId,portal){
  if(!portal||portal.commonReturn||portal.dest===fromId)return portal?portal.spawn:undefined;
- const back=portalsForWorld(portal.dest).find(q=>q.dest===fromId);
+ const back=portalsForWorld(portal.dest).find(q=>q.dest===fromId&&q.label);
  return back?{x:back.x,y:back.y,portalCenter:true}:portal.spawn}
+// Worlds-panel travel: land in the MIDDLE of the destination portal that
+// leads back to where you came from; if there is none (e.g. Ocean -> Rift
+// by menu — the Rift's Ocean portal is its unlabelled edge portal, not a
+// menu landing), land in the middle of that world's Garden portal.
+function menuArrivalForPlayer(fromId,destId){const ps=portalsForWorld(destId);
+ const back=ps.find(q=>q.dest===fromId&&q.label&&!q.commonReturn);
+ const home=back||ps.find(q=>q.dest==='garden'&&q.label&&!q.commonReturn)||ps.find(q=>q.label);
+ return home?{x:home.x,y:home.y,portalCenter:true}:undefined}
 function travelToWorld(id,spawn){if(id==='rift'&&currentWorld!=='rift'&&!riftOpenNow()){riftClosedToast();return false} // 🔒 a closed Rift lets nobody in (leaving it always works)
  if(id==='rift'&&currentWorld!=='rift')enterRiftNormal();else if(currentWorld==='rift'&&id!=='rift')exitRiftNormal(); // 🌀 normal version inside, safe petals + Rift loot back outside
- allies=[];thrownShell=null;stashCurrentWorldMobs();applyWorld(id);const sp=spawn||worldSpawn(id);player.x=sp.x;player.y=sp.y;player.vx=0;player.vy=0;portalGrace=!!(spawn&&spawn.portalCenter);restoreWorldMobs(id);drops=[];particles=[];floats=[];mechaBeams=[];cam.x=player.x;cam.y=player.y;for(let i=mobs.length;i<18;i++)spawnMob(false);showWorldBanner(id);renderPetalBar();renderInventory();saveGame(true);beep(520,.12,'sine',.07)}
+ allies=[];thrownShell=null;stashCurrentWorldMobs();applyWorld(id);const sp=spawn||worldSpawn(id);player.x=sp.x;player.y=sp.y;player.vx=0;player.vy=0;portalGrace=!!(spawn&&spawn.portalCenter);
+ // 🌀 LANDING HOLD + input reset: forget the steering that carried you into
+ // the portal and pin the exact landing spot briefly (loop enforces it), so
+ // held joystick/mouse/keys cannot drag you to the portal's top rim.
+ portalHoldT=0.8;portalHoldTotal=0;portalHoldX=player.x;portalHoldY=player.y;
+ try{for(const k of['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'])keys[k]=false;joyVec={x:0,y:0};joyId=null;knob.style.left='33px';knob.style.top='33px';mouse.x=W/2;mouse.y=H/2}catch(e){}
+ if(spawn&&spawn.portalCenter)player.invuln=Math.max(player.invuln,1); // a blink of safety while you stand in the middle
+ restoreWorldMobs(id);drops=[];particles=[];floats=[];mechaBeams=[];cam.x=player.x;cam.y=player.y;
+ if(spawn&&spawn.portalCenter)for(let i=0;i<20;i++){const a=i/20*Math.PI*2;particles.push({x:player.x+Math.cos(a)*34,y:player.y+Math.sin(a)*34,vx:Math.cos(a)*90,vy:Math.sin(a)*90,life:.55,color:i%2?'#7dd8ff':'#ffffff',r:3})} // arrival ring centred on the portal middle
+ for(let i=mobs.length;i<18;i++)spawnMob(false);showWorldBanner(id);renderPetalBar();renderInventory();saveGame(true);beep(520,.12,'sine',.07)}
 // The Rift's east edge holds a swirling portal (to the Ocean). The Garden holds
 // one portal per other world (GARDEN_PORTALS above), and every other world
 // holds one portal back to the Garden (homePortalPos above). Hell, Pyramid,
@@ -1026,7 +1065,7 @@ function renderWorlds(){const g=document.getElementById('worldList');if(!g)retur
   const b=document.createElement('button');b.className='buyBtn';
   if(wd.id===currentWorld){b.disabled=true;b.textContent='📍 You are here';b.style.opacity=.65}
   else if(isRift&&!riftSt.open){b.disabled=true;b.textContent='🔒 Rift closed — opens '+fmtClock(riftSt.nextOpen.mins)+(riftSt.nextOpen.dayOffset?' tomorrow':' today');b.style.opacity=.65}
-  else{b.textContent='✈️ Travel to '+wd.name;b.onclick=()=>{if(wd.id==='rift'&&!riftOpenNow()){riftClosedToast();renderWorlds();return}closeWorlds();travelToWorld(wd.id);toast('🌍 Welcome to '+wd.name+'!','#7dd8ff')}}
+  else{b.textContent='✈️ Travel to '+wd.name;b.onclick=()=>{if(wd.id==='rift'&&!riftOpenNow()){riftClosedToast();renderWorlds();return}closeWorlds();travelToWorld(wd.id,menuArrivalForPlayer(currentWorld,wd.id));toast('🌍 Welcome to '+wd.name+'!','#7dd8ff')}}
   card.appendChild(b);g.appendChild(card)})}
 function openWorlds(){if(worldOpen||dead||craftOpen||mechaOpen||nicknameOpen||shopOpen||talentOpen||rewardOpen)return;worldOpen=true;renderWorlds();for(const k in keys)keys[k]=false;mouse.down=false;mouse.rdown=false;touchAtk=false;touchDef=false;
  worldWasPlaying=running;if(running){elapsedBefore=elapsed;running=false;paused=true}
@@ -2529,16 +2568,35 @@ function startGame(){if(!currentAccount){if(bootDownloadDone)showLogin();else sh
  showWorldBanner(currentWorld);renderPetalBar();renderInventory();saveGame(true);beep(740,.12,'sine',.07);requestAnimationFrame(loop)}
 document.getElementById('playBtn').onclick=startGame;
 // 💀 DEATH — two choices: AFK revives you right where you died (same world, same
-// spot, mobs and drops untouched); Respawn takes you back to the 🌻 Garden Common
-// zone. Either way you keep your level, petals, Bag and talents, come back with
-// full HP, lose the same little bit of XP as before, and get 3 seconds of spawn
-// protection (player.invuln) so the mob that killed you can't instantly do it again.
-// In the 🌀 Rift, AFK stays in the Rift (safe petals still wait outside, Rift
-// pickups stay with you) and Respawn leaves through travelToWorld, which restores
-// your safe ring + Bag and brings every Rift pickup out with you — nothing is lost.
+// spot, mobs and drops untouched); Respawn depends on where you died (Wiww,
+// 2026-12-30: "when you're in the other world, and click respawn it will go back
+// next to the portal" — it used to dump you in Garden Common): in the 🌻 Garden
+// it takes you back to the Garden Common zone, and in every other world you STAY
+// in that world and come back NEXT TO its Garden portal (beside the swirl, clear
+// of its trigger, so you don't instantly travel). Either way you keep your level,
+// petals, Bag and talents, come back with full HP, lose the same little bit of
+// XP as before, and get 3 seconds of spawn protection (player.invuln) so the mob
+// that killed you can't instantly do it again.
+// In the 🌀 Rift, both choices stay in the Rift: your safe ring + Bag keep
+// waiting outside (riftSafe untouched — nothing restored, lost or duplicated)
+// and Rift pickups stay with you; Respawn puts you next to the Rift's Garden
+// portal. (If the Rift closed while you were dead, the normal closed-Rift rescue
+// still transports you to Garden Common with your safe petals + pickups.)
 // AFK revive is silent — moving after it makes no beeping sound at all.
 const DEATH_HELP='AFK brings you back right where you died. Respawn takes you back to the Garden Common zone. You keep your level and best petal rarity — just a little XP is lost.';
-const DEATH_HELP_RIFT='AFK brings you back right where you died in the Rift — your safe petals still wait outside. Respawn takes you back to the Garden Common zone, with your safe petals back and every petal you picked up in the Rift. Just a little XP is lost.';
+const DEATH_HELP_WORLD='AFK brings you back right where you died. Respawn brings you back next to the portal in this world. You keep your level and best petal rarity — just a little XP is lost.';
+const DEATH_HELP_RIFT='AFK brings you back right where you died in the Rift — your safe petals still wait outside. Respawn brings you back next to the Garden portal in the Rift — your safe petals still wait outside, and every petal you picked up in the Rift stays with you. Just a little XP is lost.';
+// 🌀 Respawn in another world: land BESIDE that world's Garden portal (its west
+// side, 140px from the swirl's centre — the portal trigger reaches 67px and the
+// grace-clear distance is 87px, so you stand next to it without travelling, and
+// stepping in on purpose still works). Walls are kept 340px clear of every
+// portal, so nothing can push you into the swirl. Mobs camped near the portal
+// are cleared; the rest of the world (mobs, drops) is left as it was. In the
+// Rift this touches nothing but your position: riftSafe and Rift loot stay put.
+function respawnBesidePortal(){const hp=homePortalPos(currentWorld);player.x=hp.x-140;player.y=hp.y;collideWalls(player);
+ mobs=mobs.filter(m=>Math.hypot(m.x-player.x,m.y-player.y)>600);particles=[];portalGrace=false;portalHoldT=0;
+ for(let i=0;i<18;i++)particles.push({x:player.x,y:player.y,vx:(Math.random()-.5)*300,vy:(Math.random()-.5)*300,life:.55,color:i%2?'#ffd23e':'#7dd8ff',r:3});
+ floats.push({x:player.x,y:player.y-64,txt:'🌀 Next to the portal!',color:'#7dd8ff',life:1.4,vy:-28})}
 function reviveAfterDeath(mode){const screen=document.getElementById('deathScreen');
  // 💀 A tap must NEVER do nothing: revive whenever the death screen is up, even
  // if an earlier tap got interrupted halfway (dead already cleared but the
@@ -2548,11 +2606,11 @@ function reviveAfterDeath(mode){const screen=document.getElementById('deathScree
  for(const k in keys)keys[k]=false;mouse.down=false;mouse.rdown=false;touchAtk=false;touchDef=false;joyVec={x:0,y:0};joyId=null;knob.style.left='33px';knob.style.top='33px';
  if(wasDead){const loss=Math.floor(player.xp*.25);player.xp-=loss} // in the Rift this comes off your Rift XP only — your safe level/XP outside is never touched
  try{
-  if(mode==='afk'){const spot=deathSpot&&deathSpot.world===currentWorld?deathSpot:player;player.x=spot.x;player.y=spot.y;particles=[];
+  if(mode==='afk'){const spot=deathSpot&&deathSpot.world===currentWorld?deathSpot:player;player.x=spot.x;player.y=spot.y;particles=[];portalHoldT=0; // portalGrace is left as it was: if you died inside a portal, it still won't bounce you out
    for(let i=0;i<18;i++)particles.push({x:player.x,y:player.y,vx:(Math.random()-.5)*300,vy:(Math.random()-.5)*300,life:.55,color:i%2?'#ffd23e':'#7dd8ff',r:3});
    floats.push({x:player.x,y:player.y-64,txt:'🛡️',color:'#ffd23e',life:1.4,vy:-28})}
-  else if(currentWorld==='garden'){player.x=GARDEN_W/2;player.y=900;mobs=[];particles=[]} // 🌻 Garden Common zone spawn; ground drops stay where they fell, as before
-  else travelToWorld('garden',{x:GARDEN_W/2,y:900}); // from any other world (Rift included) this is normal world travel: that world's mobs are stashed, and leaving the Rift restores safe petals + Rift pickups
+  else if(currentWorld==='garden'){player.x=GARDEN_W/2;player.y=900;mobs=[];particles=[];portalGrace=false;portalHoldT=0} // 🌻 Garden Common zone spawn; ground drops stay where they fell, as before
+  else respawnBesidePortal(); // 🌀 any other world (Rift included): stay in this world, back next to its Garden portal — no world travel, so Rift safe petals/loot are untouched
  }catch(e){/* never leave the player stuck on the death screen: come back where you are, full HP, protected */}
  player.hp=player.maxHp;player.vx=player.vy=0;player.invuln=3;cam.x=player.x;cam.y=player.y;deathSpot=null;
  screen.classList.add('hidden');
@@ -2954,6 +3012,12 @@ function loop(ts){if(!running||paused||dead)return;syncSize();const dt=Math.min(
  if(joyVec.x||joyVec.y){mx+=joyVec.x;my+=joyVec.y}
  if(!mx&&!my){const dx=mouse.x-W/2,dy=mouse.y-H/2;const d=Math.hypot(dx,dy);if(d>28){mx=dx/d*Math.min(1,d/140);my=dy/d*Math.min(1,d/140)}}
  const ml=Math.hypot(mx,my);if(ml>1){mx/=ml;my/=ml}
+ // 🌀 PORTAL LANDING HOLD: stay pinned at the exact landing spot (the portal
+ // middle) for at least 0.8s, and while a direction is still held, until it
+ // is let go (max 3s) — held steering must not carry you to the top rim.
+ if(portalHoldT>0){portalHoldTotal+=dt;portalHoldT-=dt;
+  if(portalHoldT>0||(Math.min(1,ml)>0.15&&portalHoldTotal<3)){mx=0;my=0;player.x=portalHoldX;player.y=portalHoldY;player.vx=0;player.vy=0;if(portalHoldT<=0)portalHoldT=0.001}
+  else portalHoldT=0}
  const speed=(265+(player.level*2))*totalSpeedMult();
  const _preX=player.x,_preY=player.y; // for the 🆘 stuck-in-the-Rift check below
  player.vx+=(mx*speed-player.vx)*Math.min(1,dt*7);player.vy+=(my*speed-player.vy)*Math.min(1,dt*7);
@@ -3049,7 +3113,7 @@ function loop(ts){if(!running||paused||dead)return;syncSize();const dt=Math.min(
   shopWasPlaying=worldWasPlaying=bookWasPlaying=rewardWasPlaying=false;pendingNicknamePrompt=false;pendingMechaOpen=false;
   ['pauseScreen','craftScreen','talentScreen','shopScreen','worldScreen','mechaScreen','nicknameScreen','bookScreen','rewardScreen','changePwScreen'].forEach(id=>document.getElementById(id).classList.add('hidden'));
   for(const k in keys)keys[k]=false;mouse.down=false;mouse.rdown=false;touchAtk=false;touchDef=false;joyVec={x:0,y:0};joyId=null;knob.style.left='33px';knob.style.top='33px';
-  document.getElementById('deathHelp').textContent=currentWorld==='rift'?DEATH_HELP_RIFT:DEATH_HELP;document.getElementById('deathStats').textContent=`${player.name} · Score ${fmt(score)} · Kills ${kills} · Level ${player.level} · Deepest Y ${fmt(deepest)} (${currentWorld==='garden'?RARITIES[zoneAt(deepest)].name+' Zone':worldDef(currentWorld).name})`;const _ds=document.getElementById('deathScreen');_ds.classList.remove('hidden');_ds.scrollTop=0;try{saveGame(true)}catch(e){}beep(140,.5,'sawtooth',.08)}
+  document.getElementById('deathHelp').textContent=currentWorld==='rift'?DEATH_HELP_RIFT:currentWorld==='garden'?DEATH_HELP:DEATH_HELP_WORLD;document.getElementById('respawnBtn').setAttribute('aria-label',currentWorld==='garden'?'Respawn — go back to the Garden Common zone':'Respawn — come back next to the portal in this world');document.getElementById('deathStats').textContent=`${player.name} · Score ${fmt(score)} · Kills ${kills} · Level ${player.level} · Deepest Y ${fmt(deepest)} (${currentWorld==='garden'?RARITIES[zoneAt(deepest)].name+' Zone':worldDef(currentWorld).name})`;const _ds=document.getElementById('deathScreen');_ds.classList.remove('hidden');_ds.scrollTop=0;try{saveGame(true)}catch(e){}beep(140,.5,'sawtooth',.08)}
  else if(pendingNicknamePrompt){draw();openNicknamePrompt()}
  else if(pendingMechaOpen){draw();openMechaCraft()}
  else requestAnimationFrame(loop);}
@@ -4599,7 +4663,10 @@ var FULL=[
 ["AFK — revive right where you died", "原地复活——在你死掉的地方复活", "REVIVIR AQUÍ: revive justo donde moriste", "REVIVRE ICI : revis juste là où tu es mort", "ここで復活 — 死んだ場所でそのまま復活", "여기서 부활 — 죽은 자리에서 바로 부활", "HIER WEITER — genau dort weiter, wo du gestorben bist", "REVIVER AQUI — revive mesmo onde morreste", "ОСТАТЬСЯ ЗДЕСЬ — возродись прямо там, где умер", "إحياء هنا — إحياء في نفس المكان الذي متّ فيه", "यहीं वापस आओ — ठीक वहीं वापस आओ जहाँ तुम मरे थे"],
 ["Respawn — go back to the Garden Common zone", "重生——回到花园普通区", "RENACER: vuelve a la zona Común del Jardín", "RENAÎTRE : retourne dans la zone Commune du Jardin", "復活する — ガーデンのコモンゾーンに戻る", "부활하기 — 정원 일반 구역으로 돌아가기", "NEU STARTEN — zurück in die Gewöhnliche Zone des Gartens", "RENASCER — volta à zona Comum do Jardim", "ВОЗРОДИТЬСЯ — вернуться в Обычную зону Сада", "العودة للبداية — عد إلى المنطقة العادية في الحديقة", "फिर से शुरू करो — बगीचे के सामान्य क्षेत्र में वापस जाओ"],
 ["AFK brings you back right where you died. Respawn takes you back to the Garden Common zone. You keep your level and best petal rarity — just a little XP is lost.", "原地复活会让你在死掉的地方回来。重生会带你回到花园普通区。你的等级和最好的花瓣稀有度都会保留——只会损失一点经验。", "REVIVIR AQUÍ te trae de vuelta justo donde moriste. RENACER te lleva de vuelta a la zona Común del Jardín. Conservas tu nivel y tu mejor rareza de pétalo; solo pierdes un poco de XP.", "REVIVRE ICI te ramène juste là où tu es mort. RENAÎTRE te ramène dans la zone Commune du Jardin. Tu gardes ton niveau et ta meilleure rareté de pétale : tu perds juste un peu d'XP.", "ここで復活は、死んだ場所にそのまま戻るよ。復活するは、ガーデンのコモンゾーンに戻るよ。レベルと一番良い花びらのレア度はそのまま — XPが少しだけ減るよ。", "여기서 부활은 죽은 자리에 바로 돌아와요. 부활하기는 정원 일반 구역으로 돌아가요. 레벨과 가장 좋은 꽃잎 희귀도는 그대로예요 — XP만 조금 잃어요.", "HIER WEITER bringt dich genau dorthin zurück, wo du gestorben bist. NEU STARTEN bringt dich zurück in die Gewöhnliche Zone des Gartens. Du behältst dein Level und deine beste Blüten-Seltenheit — nur ein bisschen XP geht verloren.", "REVIVER AQUI traz-te de volta mesmo onde morreste. RENASCER leva-te de volta à zona Comum do Jardim. Manténs o teu nível e a tua melhor raridade de pétala — só perdes um pouco de XP.", "ОСТАТЬСЯ ЗДЕСЬ вернёт тебя прямо туда, где ты умер. ВОЗРОДИТЬСЯ вернёт тебя в Обычную зону Сада. Твой уровень и лучшая редкость лепестка останутся — потеряется только немного XP.", "إحياء هنا يعيدك إلى نفس المكان الذي متّ فيه. العودة للبداية تأخذك إلى المنطقة العادية في الحديقة. تحتفظ بمستواك وأفضل ندرة بتلة لديك — تخسر فقط قليلًا من XP.", "यहीं वापस आओ तुम्हें ठीक वहीं लाता है जहाँ तुम मरे थे। फिर से शुरू करो तुम्हें बगीचे के सामान्य क्षेत्र में वापस ले जाता है। तुम्हारा लेवल और सबसे अच्छी पंखुड़ी दुर्लभता बनी रहती है — बस थोड़ा XP जाता है।"],
-["AFK brings you back right where you died in the Rift — your safe petals still wait outside. Respawn takes you back to the Garden Common zone, with your safe petals back and every petal you picked up in the Rift. Just a little XP is lost.", "原地复活会让你在裂隙里死掉的地方回来——你的安全花瓣还在外面等着。重生会带你回到花园普通区，安全花瓣会回来，你在裂隙里捡到的每一片花瓣也会跟你一起回来。只会损失一点经验。", "REVIVIR AQUÍ te trae de vuelta justo donde moriste en la Grieta: tus pétalos seguros siguen esperando fuera. RENACER te lleva de vuelta a la zona Común del Jardín, con tus pétalos seguros de vuelta y cada pétalo que recogiste en la Grieta. Solo pierdes un poco de XP.", "REVIVRE ICI te ramène juste là où tu es mort dans la Faille — tes pétales en sécurité attendent toujours dehors. RENAÎTRE te ramène dans la zone Commune du Jardin, avec tes pétales en sécurité et chaque pétale ramassé dans la Faille. Tu perds juste un peu d'XP.", "ここで復活は、リフトで死んだ場所にそのまま戻るよ — 安全な花びらはまだ外で待っているよ。復活するは、ガーデンのコモンゾーンに戻って、安全な花びらも、リフトで拾った花びらも全部一緒に戻るよ。XPが少しだけ減るよ。", "여기서 부활은 균열에서 죽은 자리에 바로 돌아와요 — 안전한 꽃잎은 아직 밖에서 기다리고 있어요. 부활하기는 정원 일반 구역으로 돌아가며, 안전한 꽃잎과 균열에서 주운 모든 꽃잎이 함께 돌아와요. XP만 조금 잃어요.", "HIER WEITER bringt dich genau dorthin zurück, wo du im Riss gestorben bist — deine sicheren Blüten warten immer noch draußen. NEU STARTEN bringt dich zurück in die Gewöhnliche Zone des Gartens, mit deinen sicheren Blüten und jeder Blüte, die du im Riss aufgehoben hast. Nur ein bisschen XP geht verloren.", "REVIVER AQUI traz-te de volta mesmo onde morreste na Fenda — as tuas pétalas seguras ainda esperam lá fora. RENASCER leva-te de volta à zona Comum do Jardim, com as tuas pétalas seguras e cada pétala que apanhaste na Fenda. Só perdes um pouco de XP.", "ОСТАТЬСЯ ЗДЕСЬ вернёт тебя прямо туда, где ты умер в Разломе, — твои безопасные лепестки всё ещё ждут снаружи. ВОЗРОДИТЬСЯ вернёт тебя в Обычную зону Сада, с твоими безопасными лепестками и каждым лепестком, который ты подобрал в Разломе. Потеряется только немного XP.", "إحياء هنا يعيدك إلى نفس المكان الذي متّ فيه في الصدع — بتلاتك الآمنة ما زالت تنتظر في الخارج. العودة للبداية تأخذك إلى المنطقة العادية في الحديقة، مع عودة بتلاتك الآمنة وكل بتلة التقطتها في الصدع. تخسر فقط قليلًا من XP.", "यहीं वापस आओ तुम्हें दरार में ठीक वहीं लाता है जहाँ तुम मरे थे — तुम्हारी सुरक्षित पंखुड़ियाँ अभी भी बाहर इंतज़ार कर रही हैं। फिर से शुरू करो तुम्हें बगीचे के सामान्य क्षेत्र में वापस ले जाता है, तुम्हारी सुरक्षित पंखुड़ियों और दरार में उठाई हर पंखुड़ी के साथ। बस थोड़ा XP जाता है।"],
+["AFK brings you back right where you died in the Rift — your safe petals still wait outside. Respawn brings you back next to the Garden portal in the Rift — your safe petals still wait outside, and every petal you picked up in the Rift stays with you. Just a little XP is lost.", "原地复活会让你在裂隙里死掉的地方回来——你的安全花瓣还在外面等着。重生会让你回到裂隙里花园传送门的旁边——你的安全花瓣还在外面等着，你在裂隙里捡到的每一片花瓣也都还在你身上。只会损失一点经验。", "REVIVIR AQUÍ te trae de vuelta justo donde moriste en la Grieta: tus pétalos seguros siguen esperando fuera. RENACER te trae de vuelta junto al portal del Jardín en la Grieta: tus pétalos seguros siguen esperando fuera y cada pétalo que recogiste en la Grieta se queda contigo. Solo pierdes un poco de XP.", "REVIVRE ICI te ramène juste là où tu es mort dans la Faille — tes pétales en sécurité attendent toujours dehors. RENAÎTRE te ramène à côté du portail du Jardin dans la Faille — tes pétales en sécurité attendent toujours dehors et chaque pétale ramassé dans la Faille reste avec toi. Tu perds juste un peu d'XP.", "ここで復活は、リフトで死んだ場所にそのまま戻るよ — 安全な花びらはまだ外で待っているよ。復活するは、リフトの中のガーデンポータルのすぐ横に戻るよ — 安全な花びらはまだ外で待っていて、リフトで拾った花びらも全部そのまま持っているよ。XPが少しだけ減るよ。", "여기서 부활은 균열에서 죽은 자리에 바로 돌아와요 — 안전한 꽃잎은 아직 밖에서 기다리고 있어요. 부활하기는 균열 안 정원 포털 바로 옆으로 돌아가요 — 안전한 꽃잎은 아직 밖에서 기다리고, 균열에서 주운 모든 꽃잎도 그대로 가지고 있어요. XP만 조금 잃어요.", "HIER WEITER bringt dich genau dorthin zurück, wo du im Riss gestorben bist — deine sicheren Blüten warten immer noch draußen. NEU STARTEN bringt dich neben das Garten-Portal im Riss zurück — deine sicheren Blüten warten immer noch draußen und jede Blüte, die du im Riss aufgehoben hast, bleibt bei dir. Nur ein bisschen XP geht verloren.", "REVIVER AQUI traz-te de volta mesmo onde morreste na Fenda — as tuas pétalas seguras ainda esperam lá fora. RENASCER traz-te de volta ao lado do portal do Jardim na Fenda — as tuas pétalas seguras ainda esperam lá fora e cada pétala que apanhaste na Fenda fica contigo. Só perdes um pouco de XP.", "ОСТАТЬСЯ ЗДЕСЬ вернёт тебя прямо туда, где ты умер в Разломе, — твои безопасные лепестки всё ещё ждут снаружи. ВОЗРОДИТЬСЯ вернёт тебя рядом с порталом Сада в Разломе — твои безопасные лепестки всё ещё ждут снаружи, и каждый лепесток, который ты подобрал в Разломе, остаётся с тобой. Потеряется только немного XP.", "إحياء هنا يعيدك إلى نفس المكان الذي متّ فيه في الصدع — بتلاتك الآمنة ما زالت تنتظر في الخارج. العودة للبداية تعيدك بجانب بوابة الحديقة في الصدع — بتلاتك الآمنة ما زالت تنتظر في الخارج وكل بتلة التقطتها في الصدع تبقى معك. تخسر فقط قليلًا من XP.", "यहीं वापस आओ तुम्हें दरार में ठीक वहीं लाता है जहाँ तुम मरे थे — तुम्हारी सुरक्षित पंखुड़ियाँ अभी भी बाहर इंतज़ार कर रही हैं। फिर से शुरू करो तुम्हें दरार में बगीचे के पोर्टल के पास वापस लाता है — तुम्हारी सुरक्षित पंखुड़ियाँ अभी भी बाहर इंतज़ार कर रही हैं और दरार में उठाई हर पंखुड़ी तुम्हारे पास रहती है। बस थोड़ा XP जाता है।"],
+["AFK brings you back right where you died. Respawn brings you back next to the portal in this world. You keep your level and best petal rarity — just a little XP is lost.", "原地复活会让你在死掉的地方回来。重生会让你回到这个世界传送门的旁边。你的等级和最好的花瓣稀有度都会保留——只会损失一点经验。", "REVIVIR AQUÍ te trae de vuelta justo donde moriste. RENACER te trae de vuelta junto al portal de este mundo. Conservas tu nivel y tu mejor rareza de pétalo; solo pierdes un poco de XP.", "REVIVRE ICI te ramène juste là où tu es mort. RENAÎTRE te ramène à côté du portail de ce monde. Tu gardes ton niveau et ta meilleure rareté de pétale : tu perds juste un peu d'XP.", "ここで復活は、死んだ場所にそのまま戻るよ。復活するは、この世界のポータルのすぐ横に戻るよ。レベルと一番良い花びらのレア度はそのまま — XPが少しだけ減るよ。", "여기서 부활은 죽은 자리에 바로 돌아와요. 부활하기는 이 월드의 포털 바로 옆으로 돌아가요. 레벨과 가장 좋은 꽃잎 희귀도는 그대로예요 — XP만 조금 잃어요.", "HIER WEITER bringt dich genau dorthin zurück, wo du gestorben bist. NEU STARTEN bringt dich neben das Portal in dieser Welt zurück. Du behältst dein Level und deine beste Blüten-Seltenheit — nur ein bisschen XP geht verloren.", "REVIVER AQUI traz-te de volta mesmo onde morreste. RENASCER traz-te de volta ao lado do portal neste mundo. Manténs o teu nível e a tua melhor raridade de pétala — só perdes um pouco de XP.", "ОСТАТЬСЯ ЗДЕСЬ вернёт тебя прямо туда, где ты умер. ВОЗРОДИТЬСЯ вернёт тебя рядом с порталом в этом мире. Твой уровень и лучшая редкость лепестка останутся — потеряется только немного XP.", "إحياء هنا يعيدك إلى نفس المكان الذي متّ فيه. العودة للبداية تعيدك بجانب البوابة في هذا العالم. تحتفظ بمستواك وأفضل ندرة بتلة لديك — تخسر فقط قليلًا من XP.", "यहीं वापस आओ तुम्हें ठीक वहीं लाता है जहाँ तुम मरे थे। फिर से शुरू करो तुम्हें इस दुनिया के पोर्टल के पास वापस लाता है। तुम्हारा लेवल और सबसे अच्छी पंखुड़ी दुर्लभता बनी रहती है — बस थोड़ा XP जाता है।"],
+["Respawn — come back next to the portal in this world", "重生——回到这个世界传送门的旁边", "RENACER: vuelve junto al portal de este mundo", "RENAÎTRE : reviens à côté du portail de ce monde", "復活する — この世界のポータルのすぐ横に戻る", "부활하기 — 이 월드의 포털 바로 옆으로 돌아가기", "NEU STARTEN — zurück neben das Portal in dieser Welt", "RENASCER — volta ao lado do portal neste mundo", "ВОЗРОДИТЬСЯ — вернуться рядом с порталом в этом мире", "العودة للبداية — عد بجانب البوابة في هذا العالم", "फिर से शुरू करो — इस दुनिया के पोर्टल के पास वापस जाओ"],
+["🌀 Next to the portal!", "🌀 在传送门旁边！", "🌀 ¡Junto al portal!", "🌀 À côté du portail !", "🌀 ポータルのすぐ横！", "🌀 포털 바로 옆!", "🌀 Neben dem Portal!", "🌀 Ao lado do portal!", "🌀 Рядом с порталом!", "🌀 بجانب البوابة!", "🌀 पोर्टल के पास!"],
 ["Evil Eye Beetle", "邪眼甲虫", "Escarabajo del ojo malvado", "Scarabée de l'œil maléfique", "邪眼カブトムシ", "사악한 눈 딱정벌레", "Bösaugen-Käfer", "Besouro do olho maligno", "Жук злого глаза", "خنفساء العين الشريرة", "बुरी आँख वाला भृंग"],
 ["Mummified Beetle", "木乃伊甲虫", "Escarabajo Momificado", "Scarabée Momifié", "ミイラカブトムシ", "미라 딱정벌레", "Mumifizierter Käfer", "Besouro Mumificado", "Мумифицированный Жук", "الخنفساء المحنّطة", "ममी भृंग"],
 ["Mummified Evil Eye Beetle", "木乃伊邪眼甲虫", "Escarabajo del ojo malvado Momificado", "Scarabée de l'œil maléfique Momifié", "ミイラ邪眼カブトムシ", "미라 사악한 눈 딱정벌레", "Mumifizierter Bösaugen-Käfer", "Besouro do olho maligno Mumificado", "Мумифицированный Жук злого глаза", "خنفساء العين الشريرة المحنّطة", "ममी बुरी आँख वाला भृंग"],
