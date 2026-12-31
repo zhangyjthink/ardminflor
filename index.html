@@ -299,6 +299,9 @@ a.buyBtn{display:block;text-align:center;text-decoration:none;box-sizing:border-
 #acctSubmitBtn:disabled{opacity:.6}
 .acctBar{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;background:#14532d;color:#eaffea;border:2px solid #22c55e;border-radius:14px;padding:10px 12px;font-weight:900;font-size:14px;margin:14px 0 12px}
 .acctBar button{background:#fff;color:#123;border:0;border-bottom:4px solid #9db8a4;border-radius:10px;padding:8px 12px;font-weight:900;font-size:13px;min-height:40px}
+/* ☁️ Cloud sync status pill */
+#cloudPill{background:#16294d;border-color:#7dd8ff;color:#cfe4ff}
+.cloudStatusText{font-weight:900}
 </style>
 </head>
 <body>
@@ -309,6 +312,7 @@ a.buyBtn{display:block;text-align:center;text-decoration:none;box-sizing:border-
   <div class="pill"><div class="avatarDot"></div><div class="hpwrap"><div style="display:flex;justify-content:space-between"><b id="playerName">Flower</b><span id="hpText">100 / 100</span></div><div class="hpbar"><i id="hpFill"></i></div><div class="xpbar"><i id="xpFill"></i></div></div></div>
   <div class="pill coords" id="coordPill">X 17,227 · Y 1,200 &nbsp;|&nbsp; WORLD 34,455 × 246,998</div>
   <div class="pill hidden" id="accountPill">👤 <span class="acctName"></span></div>
+  <div class="pill hidden" id="cloudPill"><span class="cloudStatusText"></span></div>
   <div class="topBtns">
     <button class="iconBtn" id="zonesToggle">🌸 Zones</button>
     <button class="iconBtn" id="worldToggle" style="background:#205a8a;border-color:#7dd8ff">🌍 Worlds</button>
@@ -383,14 +387,14 @@ a.buyBtn{display:block;text-align:center;text-decoration:none;box-sizing:border-
       <p>You're a flower. Your petals are your weapons. Spin them into ladybugs, bees, ants and horrors from the deep — level up, loot rarer petals, and dive all the way to the bottom of a gigantic world.</p>
       <div class="flowerDemo"><div class="orbitDots"><i></i><i></i><i></i><i></i><i></i></div><div class="demoFace">◕‿◕</div><div style="font-weight:900;line-height:1.4">← Your petals orbit you<br>automatically.<br><span style="color:#6b6500">Ram them into mobs!</span></div></div>
       <div class="langBox"><div class="langTitle">🌐 Language / 语言</div><div class="langRow"><button class="langBtn" data-lang="en" type="button">English</button><button class="langBtn" data-lang="zh" type="button">中文</button><input class="langInput" type="text" placeholder="Type a language… e.g. Spanish" autocomplete="off" autocapitalize="words" spellcheck="false" aria-label="Language"><button class="langGo" type="button">✓ Go</button></div><div class="langMsg" aria-live="polite"></div><div class="langHint">Try: Spanish · French · Japanese · Korean · German · Portuguese · Russian · Arabic · Hindi</div></div>
-      <div class="acctBar hidden" id="startAccountBar"><span>👤 Logged in as <b class="acctName"></b></span><button type="button" id="switchAccountBtn">🔄 Switch account</button></div>
+      <div class="acctBar hidden" id="startAccountBar"><span>👤 Logged in as <b class="acctName"></b></span><span class="cloudStatusText"></span><button type="button" id="switchAccountBtn">🔄 Switch account</button></div>
       <button class="playBtn" id="playBtn">▶ &nbsp;PLAY — Start Game</button>
       <div class="saveBox hidden" id="saveInfo"></div>
       <div class="saveBox saveWarn hidden" id="recoveryBox"></div>
       <button class="freshBtn hidden" id="newGameBtn">↺ &nbsp;Start fresh — delete saved progress</button>
       <button class="freshBtn" id="saveCodeBtn" style="background:#14532d;border-bottom-color:#052e16">💾 &nbsp;SAVE CODE — copy / paste your progress</button>
       <div class="saveCodeBox hidden" id="saveCodeBox">
-        Your progress auto-saves on this device. For extra safety, tap <b>Copy my save code</b> and keep the code somewhere safe (like a note). If your progress ever disappears, paste the code here and tap <b>Load this save code</b> to bring it all back — level, petals, Bag and talents! Save codes load into the account you are logged in as.
+        Your progress auto-saves to your cloud account and on this device. For extra safety, tap <b>Copy my save code</b> and keep the code somewhere safe (like a note). If your progress ever disappears, paste the code here and tap <b>Load this save code</b> to bring it all back — level, petals, Bag and talents! Save codes load into the account you are logged in as.
         <textarea id="saveCodeText" rows="4" placeholder="Your save code will appear here — or paste a save code here to load it" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
         <div class="saveCodeBtns">
           <button id="saveCodeCopyBtn">📋 Copy my save code</button>
@@ -447,12 +451,12 @@ a.buyBtn{display:block;text-align:center;text-decoration:none;box-sizing:border-
 </div>
 
 <!-- 🔐 LOGIN — only someone who knows the username + password gets in;
-     progress is saved inside the account (on this device) -->
+     progress is saved inside the account, in the cloud (Supabase) and on this device -->
 <div class="overlay hidden" id="loginScreen">
   <div class="card" style="max-width:520px;grid-template-columns:1fr"><section class="hero" style="text-align:center">
     <div style="font-size:52px">🌼🔐</div>
     <h1 style="font-size:clamp(34px,6vw,48px)">Ardmin<span>flor</span></h1>
-    <p>Log in with your <b>username and password</b> to play — only someone who knows them can get into your account, and your progress is saved inside it.</p>
+    <p>Log in with your <b>username and password</b> to play — only someone who knows them can get into your account. Your progress is saved in the ☁️ cloud, so log in on any device and it follows you!</p>
     <div class="acctTabs"><button class="acctTab active" id="tabLogin" type="button">🔑 Log in</button><button class="acctTab" id="tabCreate" type="button">🌱 Create account</button></div>
     <div class="rewardMsg hidden" id="loginMsg" aria-live="polite"></div>
     <label class="acctLabel" for="acctUsername">👤 Username</label>
@@ -464,7 +468,7 @@ a.buyBtn{display:block;text-align:center;text-decoration:none;box-sizing:border-
       <input class="nickInput acctInput" id="acctPassword2" type="password" maxlength="64" placeholder="Password" autocomplete="new-password">
     </div>
     <button class="playBtn" id="acctSubmitBtn" type="button">🔑 &nbsp;LOG IN &amp; PLAY</button>
-    <p class="nickHint" style="margin-top:12px!important">New here? Tap <b>Create account</b>, pick a username and password, and your flower's progress will be saved in your account on this device. Write your password down somewhere safe — if you forget it, nobody can reset it for you!</p>
+    <p class="nickHint" style="margin-top:12px!important">New here? Tap <b>Create account</b>, pick a username and password, and your flower's progress will be saved in your ☁️ cloud account — play on any device! Write your password down somewhere safe — if you forget it, nobody can reset it for you!</p>
     <div class="saveBox hidden" id="adoptNote" style="margin-bottom:12px">🌸 <b>Your saved progress on this device</b> will move into the <b>first account</b> created here — so create your account and it will be waiting for you inside!</div>
     <div class="langBox"><div class="langTitle">🌐 Language / 语言</div><div class="langRow"><button class="langBtn" data-lang="en" type="button">English</button><button class="langBtn" data-lang="zh" type="button">中文</button><input class="langInput" type="text" placeholder="Type a language… e.g. Spanish" autocomplete="off" autocapitalize="words" spellcheck="false" aria-label="Language"><button class="langGo" type="button">✓ Go</button></div><div class="langMsg" aria-live="polite"></div><div class="langHint">Try: Spanish · French · Japanese · Korean · German · Portuguese · Russian · Arabic · Hindi</div></div>
   </section></div>
@@ -488,7 +492,7 @@ a.buyBtn{display:block;text-align:center;text-decoration:none;box-sizing:border-
 <div class="overlay hidden" id="pauseScreen" style="background:rgba(0,0,0,.7)">
   <div class="card" style="max-width:480px;grid-template-columns:1fr"><section class="hero" style="text-align:center">
     <h1 style="font-size:44px">PAUSED</h1><p>Take a breather. The mobs are waiting.</p>
-    <div class="saveBox hidden" id="pauseAccount" style="text-align:center;margin:0 0 12px">👤 Logged in as <b class="acctName"></b></div>
+    <div class="saveBox hidden" id="pauseAccount" style="text-align:center;margin:0 0 12px">👤 Logged in as <b class="acctName"></b><br><span class="cloudStatusText"></span></div>
     <div class="langBox"><div class="langTitle">🌐 Language / 语言</div><div class="langRow"><button class="langBtn" data-lang="en" type="button">English</button><button class="langBtn" data-lang="zh" type="button">中文</button><input class="langInput" type="text" placeholder="Type a language… e.g. Spanish" autocomplete="off" autocapitalize="words" spellcheck="false" aria-label="Language"><button class="langGo" type="button">✓ Go</button></div><div class="langMsg" aria-live="polite"></div><div class="langHint">Try: Spanish · French · Japanese · Korean · German · Portuguese · Russian · Arabic · Hindi</div></div>
     <button class="playBtn" id="resumeBtn">▶ &nbsp;RESUME</button>
     <button class="playBtn hidden" id="riftRescueBtn2" style="background:#5b21b6;border-bottom-color:#2e1065;margin-top:10px">🆘 &nbsp;STUCK IN THE RIFT? → Garden Common</button>
@@ -1981,7 +1985,7 @@ function saveGame(force){if(!currentAccount||(!startedOnce&&!rewardSaveReady))re
   mirrorForceNext=!!force;
   if(!writeSaveData(data)){mirrorForceNext=false;if(!saveWarned){saveWarned=true;toast('⚠️ This device would not save! Use 💾 SAVE CODE on the start screen to keep your progress safe.','#ff6b6b')}return false}
   mirrorForceNext=false;
-  lastSaveAt=now;saveWarned=false;syncMirrorFromLocal(!!force);refreshSaveUI();return true}catch(e){return false}}
+  lastSaveAt=now;saveWarned=false;syncMirrorFromLocal(!!force);refreshSaveUI();queueCloudSync(!!force);return true}catch(e){return false}}
 function loadSavedGame(){const d=readSaveRaw();if(!d)return false;try{
  if(d.world&&worldDef(d.world))applyWorld(d.world); // resume in the world you saved in (walls, size and all)
  player.x=Math.max(30,Math.min(WORLD_W-30,+d.player.x||WORLD_W/2));player.y=Math.max(30,Math.min(WORLD_H-30,+d.player.y||900));
@@ -2194,6 +2198,7 @@ function logoutGame(){if(!currentAccount)return;
   const box=document.getElementById('saveInfo');if(box){box.classList.remove('hidden');box.classList.add('saveWarn');box.innerHTML='⚠️ <b>Oh no — this device would not save your progress!</b><br>Tap 💾 <b>SAVE CODE</b> below and copy your save code somewhere safe, so you can paste it back and keep your level, petals and Bag.'}openSaveCodeBox(true);
   beep(420,.15,'sine',.07);return}
  syncMirrorFromLocal(true); // 🍪 account + progress into cookies/IndexedDB before logging out
+ flushCloudSync();cloudSession=null;setCloudStatus('off'); // ☁️ last cloud upload goes out now; the job keeps its own session copy
  const name=currentAccount.name;currentAccount=null;loggedOutMsg=false;
  resetState();updateAccountUI();
  showLogin('👋 Logged out, <span class="acctName">'+escHtml(name)+'</span> — your progress is saved in your account. Log in to play again!',true);
@@ -2208,7 +2213,8 @@ function resetState(){
  thrownShell=null;riftSafe=null;allies=[];deathSpot=null;resetPetals();inventory=[];drops=[];mobs=[];worldMobStash={};particles=[];floats=[];mechaBeams=[];cam.x=player.x;cam.y=player.y;currentZone=-1;
  for(let i=0;i<18;i++)spawnMob(false);
  renderPetalBar();renderInventory();updateHUD();updateNicknameUI();refreshSaveUI();draw()}
-function startFreshGame(){if(!currentAccount)return;const tombTxt=JSON.stringify({v:1,deleted:true,savedAt:Date.now()});try{localStorage.setItem(accountSaveKey(),tombTxt);localStorage.removeItem(accountSaveBackupKey());const rp='ardminflorr_original_rescue__acct_'+encodeURIComponent(currentAccount.key)+'_';for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k&&k.indexOf(rp)===0)localStorage.removeItem(k)}setRecoveryFloor(Date.now())}catch(e){} mirrorStore(accountSaveKey(),tombTxt,true);syncMirrorFromLocal(true); // 🍪 tombstone mirrored too — closing/reopening must not resurrect deleted progress
+function startFreshGame(){if(!currentAccount)return;const tombTxt=JSON.stringify({v:1,deleted:true,savedAt:Date.now()});try{localStorage.setItem(accountSaveKey(),tombTxt);localStorage.removeItem(accountSaveBackupKey());const rp='ardminflorr_original_rescue__acct_'+encodeURIComponent(currentAccount.key)+'_';for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k&&k.indexOf(rp)===0)localStorage.removeItem(k)}setRecoveryFloor(Date.now())}catch(e){} mirrorStore(accountSaveKey(),tombTxt,true);syncMirrorFromLocal(true);queueCloudSync(true); // ☁️ tombstone syncs too, so deleted progress does not come back from the cloud
+ // 🍪 tombstone mirrored too — closing/reopening must not resurrect deleted progress
  // tombstone in THIS account's slot only — other accounts keep their progress, and recovery never resurrects an intentional fresh start
  resetState()}
 document.getElementById('logoutBtn').onclick=()=>logoutGame();
@@ -2218,7 +2224,7 @@ let freshArmed=false,freshArmTimer=null;
 document.getElementById('newGameBtn').onclick=e=>{const b=e.currentTarget;
  if(!freshArmed){freshArmed=true;b.textContent='⚠️ Tap again to REALLY delete your saved progress!';clearTimeout(freshArmTimer);freshArmTimer=setTimeout(()=>{freshArmed=false;b.innerHTML='↺ &nbsp;Start fresh — delete saved progress'},4000);return}
  freshArmed=false;clearTimeout(freshArmTimer);b.innerHTML='↺ &nbsp;Start fresh — delete saved progress';startFreshGame()};
-function saveBeforeClose(){try{saveGame(true)}catch(e){} try{syncMirrorFromLocal(true)}catch(e){}} // 🍪 last chance before the app closes: save + force the cookie/IndexedDB mirror
+function saveBeforeClose(){try{saveGame(true)}catch(e){} try{syncMirrorFromLocal(true)}catch(e){} try{flushCloudKeepalive()}catch(e){}} // 🍪 last chance before the app closes: save + force the cookie/IndexedDB mirror
 addEventListener('beforeunload',saveBeforeClose);
 addEventListener('pagehide',saveBeforeClose);
 document.addEventListener('freeze',saveBeforeClose);
@@ -2251,13 +2257,209 @@ document.getElementById('saveCodeLoadBtn').onclick=()=>{const ta=document.getEle
  if(!d){msg.textContent='🤔 That does not look like a save code. Paste the whole code — it starts with ARDMIN-SAVE- — then tap Load again.';return}
  d.savedAt=Date.now();
  if(!writeSaveData(d,true)){msg.textContent='⚠️ This device would not store the save. Keep your code safe and try loading it again.';return}
- setRecoveryFloor(Date.now());syncMirrorFromLocal(true);hideRecoveryOffer();
+ setRecoveryFloor(Date.now());syncMirrorFromLocal(true);queueCloudSync(true);hideRecoveryOffer();
  loggedOutMsg=false;
  if(loadSavedGame()){renderPetalBar();renderInventory();updateHUD();updateNicknameUI();updateTalentBadge();refreshSaveUI();draw();
   msg.textContent='🎉 Progress loaded! Welcome back, '+player.name+' — ⭐ Level '+player.level+' · 🏆 Score '+fmt(score)+' · 🎒 Bag: '+inventory.length+' petals. Press CONTINUE to play!';
   toast('💾 Save code loaded — ⭐ Level '+player.level+' progress is back!','#7dd8ff');beep(880,.14,'sine',.08)}
  else msg.textContent='⚠️ That save code could not be loaded. Check you pasted the whole code.'};
 ['saveCodeText'].forEach(id=>document.getElementById(id).addEventListener('keydown',e=>e.stopPropagation()));
+
+// ---- ☁️ Cloud progress (Supabase Free, 2026-12-31, "add the progress into
+// Supabase so players can login on other devices") ----
+// The SAME username + password now also logs into Supabase Auth, and the
+// full progress object syncs to public.player_saves (one row per player,
+// row-level security: each player can only read/write their own row), so
+// logging in on another device brings the progress with you. The key below
+// is Supabase's PUBLISHABLE key — it is made to ship in frontend code; the
+// database rules (RLS) are what protect each player's row. Passwords go
+// only to Supabase Auth over HTTPS and are never stored on the device
+// (the local salted-hash account stays as the offline fallback).
+// Username -> synthetic email: the lowercased username with every character
+// outside [a-z0-9] encoded (_ -> __, - -> _-, anything else -> _u<hex>_),
+// plus @players.ardminflor.xyz. Very long encodings fall back to a hash.
+// Local progress is NEVER deleted by cloud sync: on login the newer/richer
+// save wins and the other is kept as a local rescue copy; offline play
+// keeps saving on the device and syncs at the next login / when back online.
+const CLOUD_URL='https://rnnpuflxwdbwgwzqysiq.supabase.co';
+const CLOUD_KEY='sb_publishable_JRpVlkJU4bVd1rEyvKUPTA_UKrSPZTF';
+let cloudSession=null; // {token,refresh,uid,expiresAt,key,name,merged,blocked} while cloud-logged-in
+let cloudStatus='off';
+const cloudJobs={}; // uid -> {sess,data,timer,syncing} pending uploads (kept across logout)
+const CLOUD_STATUS_TEXT={saved:'☁️ Saved',syncing:'☁️ Syncing…',offline:'☁️ Offline — saved on this device',error:'☁️ Not linked — saved on this device',off:''};
+function setCloudStatus(st){cloudStatus=st;const txt=CLOUD_STATUS_TEXT[st]||'';
+ document.querySelectorAll('.cloudStatusText').forEach(el=>{if(el.textContent!==txt)el.textContent=txt})}
+function cyrb53(str,seed){let h1=0xdeadbeef^seed,h2=0x41c6ce57^seed;
+ for(let i=0;i<str.length;i++){const ch=str.charCodeAt(i);h1=Math.imul(h1^ch,2654435761);h2=Math.imul(h2^ch,1597334677)}
+ h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);
+ h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);
+ return (h2>>>0).toString(16).padStart(8,'0')+(h1>>>0).toString(16).padStart(8,'0')}
+function cloudEmailFor(key){let enc='';
+ for(const ch of key){if(/[a-z0-9]/.test(ch))enc+=ch;else if(ch==='_')enc+='__';else if(ch==='-')enc+='_-';else enc+='_u'+ch.codePointAt(0).toString(16)+'_'}
+ if(enc.length>56)enc='u'+cyrb53(key,0)+cyrb53(key,97); // email local parts cap at 64 chars
+ return enc+'@players.ardminflor.xyz'}
+async function cloudFetch(path,opts){opts=opts||{};
+ const ctrl=window.AbortController?new AbortController():null;
+ const timer=ctrl?setTimeout(()=>{try{ctrl.abort()}catch(e){}},12000):null;
+ try{const headers=Object.assign({'apikey':CLOUD_KEY,'Content-Type':'application/json'},opts.headers||{});
+  const res=await fetch(CLOUD_URL+path,{method:opts.method||'GET',headers:headers,
+   body:opts.body?JSON.stringify(opts.body):undefined,
+   signal:ctrl?ctrl.signal:undefined,keepalive:!!opts.keepalive});
+  let data=null;try{data=await res.json()}catch(e){}
+  return{ok:res.ok,status:res.status,data:data}}
+ finally{if(timer)clearTimeout(timer)}}
+function cloudSessionFrom(data,key,name){
+ if(!data||!data.access_token||!data.user||!data.user.id)return null;
+ const metaName=data.user.user_metadata&&typeof data.user.user_metadata.username==='string'?data.user.user_metadata.username.slice(0,16):'';
+ return{token:data.access_token,refresh:data.refresh_token||'',uid:data.user.id,
+  expiresAt:data.expires_at?data.expires_at*1000:Date.now()+((data.expires_in||3600)*1000),
+  key:key,name:metaName||name,merged:false,blocked:false,blockedToasted:false}}
+async function cloudSignUp(key,name,pw){
+ try{const r=await cloudFetch('/auth/v1/signup',{method:'POST',
+   body:{email:cloudEmailFor(key),password:pw,data:{username:name}}});
+  const sess=cloudSessionFrom(r.data,key,name);if(sess)return{session:sess};
+  const code=r.data&&(r.data.error_code||r.data.code);
+  if(r.status===422||code==='user_already_exists')return{exists:true};
+  if(code==='weak_password'||(r.data&&/password/i.test(r.data.msg||'')))return{weak:true};
+  if(r.ok)return cloudLogIn(key,name,pw); // signed up but no session handed back: log straight in
+  if(r.status>=500)return{offline:true};
+  return{error:true}}catch(e){return{offline:true}}}
+async function cloudLogIn(key,name,pw){
+ try{const r=await cloudFetch('/auth/v1/token?grant_type=password',{method:'POST',
+   body:{email:cloudEmailFor(key),password:pw}});
+  const sess=cloudSessionFrom(r.data,key,name);if(sess)return{session:sess};
+  if(r.status>=500)return{offline:true};
+  return{invalid:true}}catch(e){return{offline:true}}}
+async function cloudRefresh(sess){
+ if(!sess.refresh)return false;
+ try{const r=await cloudFetch('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:sess.refresh}});
+  const fresh=cloudSessionFrom(r.data,sess.key,sess.name);if(!fresh)return false;
+  sess.token=fresh.token;sess.refresh=fresh.refresh||sess.refresh;sess.expiresAt=fresh.expiresAt;return true}catch(e){return false}}
+async function cloudEnsureToken(sess,force){
+ if(force||sess.expiresAt<Date.now()+60000)await cloudRefresh(sess)}
+async function cloudAuthed(sess,path,opts){opts=opts||{};
+ await cloudEnsureToken(sess,false);
+ let r=await cloudFetch(path,Object.assign({},opts,{headers:Object.assign({},opts.headers||{},{'Authorization':'Bearer '+sess.token})}));
+ if(r.status===401&&await cloudRefresh(sess))
+  r=await cloudFetch(path,Object.assign({},opts,{headers:Object.assign({},opts.headers||{},{'Authorization':'Bearer '+sess.token})}));
+ return r}
+function validCloudSave(d){if(!d||typeof d!=='object'||d.v!==1)return null;
+ if(d.deleted)return d;if(!d.player||typeof d.player!=='object')return null;return d}
+async function cloudFetchSave(sess){
+ const r=await cloudAuthed(sess,'/rest/v1/player_saves?select=username,save_data,updated_at&user_id=eq.'+encodeURIComponent(sess.uid));
+ if(!r.ok)throw new Error('cloud fetch '+r.status);
+ const row=Array.isArray(r.data)&&r.data.length?r.data[0]:null;
+ return row?validCloudSave(row.save_data):null}
+async function cloudUpsert(sess,data,keepalive){
+ const body={user_id:sess.uid,username:sess.name,save_data:data,
+  updated_at:new Date(+data.savedAt||Date.now()).toISOString()};
+ const opts={method:'POST',body:body,keepalive:!!keepalive,
+  headers:{'Prefer':'resolution=merge-duplicates,return=minimal'}};
+ let r=await cloudAuthed(sess,'/rest/v1/player_saves?on_conflict=user_id',opts);
+ if(r.status===409){ // username column taken by another row: keep syncing under a suffixed name
+  body.username=sess.name+'#'+String(sess.uid).slice(0,8);
+  r=await cloudAuthed(sess,'/rest/v1/player_saves?on_conflict=user_id',opts)}
+ if(!r.ok)throw new Error('cloud upsert '+r.status);
+ return true}
+async function cloudUpdatePassword(sess,nw){
+ try{const r=await cloudAuthed(sess,'/auth/v1/user',{method:'PUT',body:{password:nw}});return r.ok}catch(e){return false}}
+function localTombstone(){let best=null;
+ try{const d=parseSave(localStorage.getItem(accountSaveKey()));if(d&&d.deleted)best=d}catch(e){}
+ try{const d=parseSave(mirrorCache[accountSaveKey()]);if(d&&d.deleted&&(!best||(+d.savedAt||0)>(+best.savedAt||0)))best=d}catch(e){}
+ return best}
+function localSaveOrTombstone(){return readSaveRaw()||localTombstone()}
+// Put the winning cloud save into this account's local slot, verified.
+// The save it replaces is preserved first (rescue copy) by the caller.
+function writeLocalSaveWinner(data){
+ const txt=JSON.stringify(data);
+ if(data.deleted){try{localStorage.setItem(accountSaveKey(),txt);localStorage.removeItem(accountSaveBackupKey())}catch(e){}
+  mirrorStore(accountSaveKey(),txt,true);setRecoveryFloor(+data.savedAt||Date.now());syncMirrorFromLocal(true);return true}
+ writeSaveData(data,true);
+ const now=readSaveRaw();
+ if(!now||(+now.savedAt||0)!==(+data.savedAt||0)){ // a richer backup must not shadow the chosen winner
+  try{localStorage.setItem(accountSaveKey(),txt);localStorage.setItem(accountSaveBackupKey(),txt)}catch(e){}
+  mirrorStore(accountSaveKey(),txt,true)}
+ syncMirrorFromLocal(true);return true}
+// Compare cloud vs local progress and keep the newer/richer one; the loser
+// is backed up locally, never deleted. allowApply=false (mid-game retries,
+// change-password linking) never swaps progress under a playing flower: if
+// the cloud copy would win, uploads pause and the player is told to log out
+// and back in to load it. Uploads also pause until a fetch has succeeded
+// once, so a local save can never blindly overwrite a richer cloud save.
+async function cloudMerge(sess,allowApply){
+ setCloudStatus('syncing');
+ const job=cloudJobs[sess.uid];if(job)job.data=null; // merge decides from the local slot itself
+ let cloud;
+ try{cloud=await cloudFetchSave(sess)}
+ catch(e){setCloudStatus(navigator.onLine===false?'offline':'error');return{merged:false}}
+ sess.merged=true;
+ const local=localSaveOrTombstone();
+ if(!cloud){if(local)queueCloudSync(true);else setCloudStatus('saved');return{merged:true,source:local?'local':'none'}}
+ if(!local){
+  if(!allowApply&&!cloud.deleted){sess.blocked=true;setCloudStatus('error');
+   if(!sess.blockedToasted){sess.blockedToasted=true;toast('☁️ Cloud progress found — log out and log in again to load it. Your progress here is saved on this device.','#7dd8ff',8000)}
+   return{merged:true,blocked:true,source:'cloud'}}
+  writeLocalSaveWinner(cloud);setCloudStatus('saved');return{merged:true,source:'cloud'}}
+ if(JSON.stringify(local)===JSON.stringify(cloud)){setCloudStatus('saved');return{merged:true,source:'same'}}
+ let winner,source;
+ if(local.deleted||cloud.deleted){
+  winner=(+local.savedAt||0)>=(+cloud.savedAt||0)?local:cloud;source=winner===local?'local':'cloud'}
+ else if(isFreshClobber(local,cloud)){winner=local;source='local'}
+ else if(isFreshClobber(cloud,local)){winner=cloud;source='cloud'}
+ else if((+cloud.savedAt||0)!==(+local.savedAt||0)){
+  winner=(+cloud.savedAt||0)>(+local.savedAt||0)?cloud:local;source=winner===local?'local':'cloud'}
+ else{winner=saveRichness(cloud)>=saveRichness(local)?cloud:local;source=winner===local?'local':'cloud'}
+ const loser=winner===local?cloud:local;
+ if(source==='cloud'&&!allowApply){sess.blocked=true;setCloudStatus('error');
+  if(!sess.blockedToasted){sess.blockedToasted=true;toast('☁️ Newer cloud progress found — log out and log in again to load it. Your progress here is saved on this device.','#7dd8ff',8000)}
+  return{merged:true,blocked:true,source:'cloud'}}
+ if(loser&&!loser.deleted)preserveSaveCopy(loser); // 🛟 the other copy stays on this device, just in case
+ if(loser&&isMuchRicher(loser,winner))setRecoveryFloor(+loser.savedAt||Date.now());
+ if(source==='cloud'){writeLocalSaveWinner(cloud);setCloudStatus('saved')}
+ else queueCloudSync(true);
+ return{merged:true,source:source}}
+function scheduleCloudJob(job,delay,force){
+ if(job.timer&&!force)return; // periodic autosaves must not starve the upload forever
+ clearTimeout(job.timer);
+ job.timer=setTimeout(()=>{job.timer=null;runCloudJob(job)},delay)}
+function queueCloudSync(force){
+ if(!cloudSession||!currentAccount||cloudSession.blocked)return;
+ const data=localSaveOrTombstone();
+ if(!data){if(cloudSession.merged)setCloudStatus('saved');return}
+ let job=cloudJobs[cloudSession.uid];
+ if(!job)job=cloudJobs[cloudSession.uid]={sess:cloudSession,data:null,timer:null,syncing:false};
+ job.sess=cloudSession;job.data=data;
+ setCloudStatus(navigator.onLine===false?'offline':'syncing');
+ scheduleCloudJob(job,force?300:4000,!!force)}
+async function runCloudJob(job){
+ if(job.syncing||!job.data)return;
+ job.syncing=true;const sess=job.sess;let failed=false;
+ try{
+  if(!sess.merged&&!sess.blocked&&currentAccount&&currentAccount.key===sess.key)
+   await cloudMerge(sess,false); // first successful fetch decides before any upload
+  if(sess.blocked){if(sess===cloudSession)setCloudStatus('error');return}
+  if(!sess.merged){failed=true;scheduleCloudJob(job,20000,true);return}
+  const data=job.data;if(!data)return;
+  if(sess===cloudSession)setCloudStatus('syncing');
+  await cloudUpsert(sess,data,false);
+  if(job.data===data)job.data=null;
+  if(sess===cloudSession&&!job.data)setCloudStatus('saved');
+ }catch(e){failed=true;
+  if(sess===cloudSession)setCloudStatus(navigator.onLine===false?'offline':'error');
+  scheduleCloudJob(job,20000,true)}
+ finally{job.syncing=false;
+  if(job.data&&!failed&&sess.merged&&!sess.blocked)scheduleCloudJob(job,600,true)}}
+function flushCloudSync(){
+ for(const uid in cloudJobs){const job=cloudJobs[uid];
+  if(job.data){clearTimeout(job.timer);job.timer=null;runCloudJob(job)}}}
+function flushCloudKeepalive(){ // last chance as the page closes: keepalive lets the upload outlive it
+ for(const uid in cloudJobs){const job=cloudJobs[uid];
+  if(job.data&&job.sess.merged&&!job.sess.blocked)
+   cloudUpsert(job.sess,job.data,true).catch(()=>{})}}
+addEventListener('online',()=>{
+ for(const uid in cloudJobs){const job=cloudJobs[uid];if(job.data)scheduleCloudJob(job,300,true)}
+ if(cloudSession&&cloudStatus==='offline')setCloudStatus('syncing')});
+addEventListener('offline',()=>{if(cloudSession)setCloudStatus('offline')});
 
 // ---- 🔐 Accounts: username + password, progress saved inside the account ----
 // "Only the ones who know the username and the password can go in, and that
@@ -2384,7 +2586,7 @@ function restoreRecoveredSave(cand){const own=readSaveRaw();if(own)preserveSaveC
   const back=parseSave(localStorage.getItem(accountSaveKey()));stored=!!(back&&!back.deleted)}catch(e){}
  if(mirrorStore(accountSaveKey(),txt,true))stored=true; // 🍪 recovered progress mirrored so it survives the next close too
  if(!stored)return false;
- setRecoveryFloor(cand.data.savedAt||Date.now());syncMirrorFromLocal(true);return true}
+ setRecoveryFloor(cand.data.savedAt||Date.now());syncMirrorFromLocal(true);queueCloudSync(true);return true}
 function recoverOrphanProgress(){if(!currentAccount)return null;pendingRecoveryOffer=null;
  let tombstoneAt=0;try{const o=parseSave(localStorage.getItem(accountSaveKey()));if(o&&o.deleted)tombstoneAt=+o.savedAt||0}catch(e){}
  try{const o=parseSave(mirrorCache[accountSaveKey()]);if(o&&o.deleted)tombstoneAt=Math.max(tombstoneAt,+o.savedAt||0)}catch(e){}
@@ -2438,7 +2640,7 @@ function showLogin(msgHtml,ok){restoreCookieMirrors();const store=readAccounts()
  const ls=document.getElementById('loginScreen');ls.classList.remove('hidden');ls.scrollTop=0}
 function updateAccountUI(){const name=currentAccount?currentAccount.name:'';
  document.querySelectorAll('.acctName').forEach(el=>{if(el.textContent!==name)el.textContent=name});
- ['accountPill','accountChip','pauseAccount','startAccountBar'].forEach(id=>{const el=document.getElementById(id);if(el)el.classList.toggle('hidden',!currentAccount)})}
+ ['accountPill','accountChip','pauseAccount','startAccountBar','cloudPill'].forEach(id=>{const el=document.getElementById(id);if(el)el.classList.toggle('hidden',!currentAccount)})}
 // ⭐ One-time restoration (2026-12-20, "Give my DYLXX Soap Star back"):
 // kab's progress — including their DYLXX Soap Star — was lost to the
 // account-slot bug and no surviving save copy exists, so the petal itself
@@ -2483,8 +2685,32 @@ function enterAccount(key,displayName,msgLoaded,msgFresh){
  if(loaded)showWorldBanner(currentWorld);
  if(recovery&&recovery.offer)showRecoveryOffer(recovery.offer);
  if(soapStarRestored){const box=document.getElementById('saveInfo');if(box){box.classList.remove('hidden');box.innerHTML='⭐🎉 <b>Your DYLXX Soap Star is back, '+escHtml(currentAccount.name)+'!</b> Sorry it was lost — <b>1 DYLXX ⭐ Soap Star</b> is in your 🎒 Bag now. Open your Bag and tap it to equip it!<br>'+box.innerHTML;setTimeout(()=>box.scrollIntoView({block:'center'}),60)}} // scroll the good news into view — the toast sits under the start overlay
+ if(cloudSession)queueCloudSync(true); // ☁️ upload the merged/recovered progress (incl. any give-back petal)
  const msg=soapStarRestored?('⭐🎉 Your DYLXX Soap Star is back! It is in your 🎒 Bag — open your Bag and tap it to equip it. Press CONTINUE to play!'):(recovery&&recovery.restored)?('🌸 We found your older saved progress on this device and put it back — '+describeSave(recovery.restored.data)+'! Press CONTINUE to keep playing.'):(loaded?msgLoaded:msgFresh);if(msg)toast(msg,soapStarRestored?'#7dd8ff':undefined,soapStarRestored?9000:undefined);
  beep(740,.12,'sine',.07);if(soapStarRestored){setTimeout(()=>beep(880,.14,'sine',.08),140);setTimeout(()=>beep(1174,.16,'sine',.08),280);setTimeout(()=>beep(1568,.24,'sine',.09),430)}}
+// Create (or refresh) this device's local account record for a username.
+// adopt=true is the create-account path: orphaned progress re-attaches and
+// the first account on the device adopts pre-account progress, as before.
+// A cloud login on a new device passes adopt=false so progress already on
+// a shared device is never pulled into someone else's cloud account.
+async function ensureLocalAccount(key,name,pw,adopt){
+ const store=readAccounts();let user=store.users[key];
+ if(user){if(await hashPassword(user.salt,pw)!==user.hash){
+   user.salt=randomSalt();user.hash=await hashPassword(user.salt,pw);writeAccounts(store)}
+  return{ok:true,adopted:false,orphan:null,existed:true}}
+ const orphan=orphanSaveFor(key);
+ user={name:name,salt:randomSalt(),hash:'',createdAt:Date.now()};
+ user.hash=await hashPassword(user.salt,pw);store.users[key]=user;
+ let adopted=false;
+ if(orphan)store.adopted=true; // an account clearly existed here before — never overwrite its progress with the pre-account save
+ else if(adopt&&!store.adopted){const pre=preAccountSave();
+  if(pre){try{const txt=JSON.stringify(pre);const slot='ardminflorr_original_save_v2__acct_'+encodeURIComponent(key);
+    localStorage.setItem(slot,txt);localStorage.setItem(slot+'_backup',txt);
+    const back=parseSave(localStorage.getItem(slot));
+    if(back&&!back.deleted){adopted=true;store.adopted=true;
+     try{localStorage.removeItem(PRE_ACCOUNT_SAVE_KEY);localStorage.removeItem(PRE_ACCOUNT_SAVE_BACKUP_KEY);localStorage.removeItem(LEGACY_SAVE_KEY)}catch(e){}}}catch(e){}}
+  else store.adopted=true}
+ return{ok:writeAccounts(store),adopted:adopted,orphan:orphan,existed:false}}
 async function submitAccount(){
  await restoreIdbMirrors();restoreCookieMirrors(); // 🍪 account/progress restored from IndexedDB+cookies before we check the password
  const nameRaw=document.getElementById('acctUsername').value.trim().replace(/\s+/g,' ');
@@ -2495,43 +2721,79 @@ async function submitAccount(){
  const key=acctKeyFor(nameRaw);const store=readAccounts();
  if(acctMode==='create'){
   if(store.users[key]){setLoginMsg('🌱 That username is already taken on this device. Pick a different username — or log in if it is yours!',false);beep(320,.15,'square',.05);return}
-  if(pw.length<4){setLoginMsg('🔑 Your password needs at least 4 characters. Pick something you will remember — and write it down somewhere safe!',false);beep(320,.15,'square',.05);return}
+  if(pw.length<6){setLoginMsg('🔑 Your password needs at least 6 characters. Pick something you will remember — and write it down somewhere safe!',false);beep(320,.15,'square',.05);return}
   if(pw!==pw2){setLoginMsg('🔑 The two passwords do not match. Type the same password in both boxes.',false);beep(320,.15,'square',.05);return}
-  btn.disabled=true;const salt=randomSalt();const hash=await hashPassword(salt,pw);
-  const orphan=orphanSaveFor(key); // progress from a lost account record — re-attaching it below
-  store.users[key]={name:nameRaw,salt:salt,hash:hash,createdAt:Date.now()};
-  let adopted=false;
-  if(orphan)store.adopted=true; // an account clearly existed here before — never overwrite its progress with the pre-account save
-  else if(!store.adopted){const pre=preAccountSave();
-   if(pre){try{const txt=JSON.stringify(pre);const slot='ardminflorr_original_save_v2__acct_'+encodeURIComponent(key);
-     localStorage.setItem(slot,txt);localStorage.setItem(slot+'_backup',txt);
-     const back=parseSave(localStorage.getItem(slot));
-     if(back&&!back.deleted){adopted=true;store.adopted=true;
-      try{localStorage.removeItem(PRE_ACCOUNT_SAVE_KEY);localStorage.removeItem(PRE_ACCOUNT_SAVE_BACKUP_KEY);localStorage.removeItem(LEGACY_SAVE_KEY)}catch(e){}}}catch(e){}}
-   else store.adopted=true}
-  if(!writeAccounts(store)){btn.disabled=false;setLoginMsg('⚠️ This device would not save your account. Free up some space and try again!',false);return}
+  btn.disabled=true;setLoginMsg('☁️ Creating your account…',true);
+  const up=await cloudSignUp(key,nameRaw,pw);
+  if(up.exists){btn.disabled=false;setAcctMode('login');
+   setLoginMsg('☁️ That username already has a cloud account. Log in with its password — your progress will follow you!',true);
+   beep(740,.12,'sine',.07);document.getElementById('acctPassword').focus();return}
+  if(up.weak){btn.disabled=false;setLoginMsg('🔑 That password is too weak for the cloud account. Pick a longer one — at least 6 characters!',false);beep(320,.15,'square',.05);return}
+  const local=await ensureLocalAccount(key,nameRaw,pw,true);
+  if(!local.ok&&!up.session){btn.disabled=false;setLoginMsg('⚠️ This device would not save your account. Free up some space and try again!',false);return}
   btn.disabled=false;loginFails=0;
-  enterAccount(key,nameRaw,
-   orphan?'🌸 Account fixed — welcome back! Your saved progress is back. Press CONTINUE to keep playing.':adopted?'🌸 Account created — your old saved progress moved in! Press CONTINUE to pick up right where you left off!':'🎉 Account created — welcome to Ardminflor! Press CONTINUE to keep playing.',
-   '🎉 Account created — welcome to Ardminflor! Press PLAY to start your flower.');
+  if(up.session){cloudSession=up.session;currentAccount={name:up.session.name,key:key};
+   await cloudMerge(up.session,true); // ☁️ any progress already here uploads to the new cloud account
+   enterAccount(key,up.session.name,
+    local.orphan?'🌸 Account fixed — welcome back! Your saved progress is back and now synced to the cloud. Press CONTINUE to keep playing.':local.adopted?'🌸 Account created — your old saved progress moved in and now syncs to the cloud! Press CONTINUE to pick up right where you left off!':'🎉 Account created — welcome to Ardminflor! Your progress syncs to the cloud, so you can log in on any device. Press CONTINUE to keep playing.',
+    '🎉 Account created — welcome to Ardminflor! Press PLAY to start your flower. Your progress will sync to the cloud.')}
+  else{cloudSession=null; // offline: local account now, cloud linking at the next online login
+   enterAccount(key,nameRaw,
+    local.orphan?'🌸 Account fixed — welcome back! Your saved progress is back. Press CONTINUE to keep playing.':local.adopted?'🌸 Account created — your old saved progress moved in! Press CONTINUE to pick up right where you left off!':'🎉 Account created — welcome to Ardminflor! Press CONTINUE to keep playing.',
+    '🎉 Account created — welcome to Ardminflor! Press PLAY to start your flower.');
+   setCloudStatus('offline');
+   toast('☁️ You are offline — progress saves on this device and will link to the cloud next time you log in with internet.','#7dd8ff',8000)}
   return}
  const waitS=Math.ceil((loginLockUntil-Date.now())/1000);
  if(waitS>0){setLoginMsg('🔒 Too many wrong passwords — wait '+waitS+' seconds and try again.',false);beep(220,.18,'sawtooth',.06);return}
  const user=store.users[key];
- if(!user){
-  if(orphanSaveFor(key)){setAcctMode('create');document.getElementById('acctPassword2').value='';
-   setLoginMsg('🌸 Good news — your saved progress is still on this device! Only the account sign-in was lost. Type your password again in the second box, then tap 🌱 CREATE ACCOUNT &amp; PLAY — your progress will be waiting inside!',true);
-   beep(740,.12,'sine',.07);document.getElementById('acctPassword2').focus();return}
-  setLoginMsg('🤔 No account with that username on this device yet. Check the spelling — or tap 🌱 Create account to make one!',false);beep(320,.15,'square',.05);return}
- btn.disabled=true;const hash=await hashPassword(user.salt,pw);btn.disabled=false;
- if(hash!==user.hash){loginFails++;
-  if(loginFails>=5){loginLockUntil=Date.now()+30000;loginFails=0;setLoginMsg('🔒 Too many wrong passwords — wait 30 seconds and try again.',false)}
-  else setLoginMsg('🔑 Oops — that password is not right for this account. Try again, slowly and carefully!',false);
-  beep(220,.18,'sawtooth',.06);document.getElementById('acctPassword').select();return}
- loginFails=0;
- enterAccount(key,user.name,
-  '👋 Welcome back! Your progress is saved in your account — press CONTINUE to keep playing.',
-  '👋 Welcome back! Press PLAY to start your flower.')}
+ btn.disabled=true;setLoginMsg('☁️ Logging in…',true);
+ const localOk=user?(await hashPassword(user.salt,pw)===user.hash):false;
+ const cloud=await cloudLogIn(key,nameRaw,pw);
+ if(cloud.session){ // ☁️ cloud account found: this device joins it (new device, or password changed elsewhere)
+  await ensureLocalAccount(key,cloud.session.name,pw,false);
+  btn.disabled=false;loginFails=0;cloudSession=cloud.session;
+  currentAccount={name:cloud.session.name,key:key};
+  const m=await cloudMerge(cloud.session,true);
+  enterAccount(key,cloud.session.name,
+   m.source==='cloud'?'☁️ Welcome back! Your cloud progress is here — press CONTINUE to keep playing.':'👋 Welcome back! Your progress is saved in your account — press CONTINUE to keep playing.',
+   '👋 Welcome back! Press PLAY to start your flower.');
+  return}
+ if(localOk){ // device-only account (or cloud unreachable): migrate it to the cloud with the same username + password
+  let note=null,status='error';
+  if(cloud.offline){status='offline';
+   note='☁️ You are offline — progress saves on this device and will sync next time you log in with internet.'}
+  else if(pw.length<6){
+   note='☁️ To link your progress to the cloud, change your password to at least 6 characters (Pause → Change password). Progress saves on this device for now.'}
+  else{const up=await cloudSignUp(key,user.name,pw);
+   if(up.session){btn.disabled=false;loginFails=0;cloudSession=up.session;
+    currentAccount={name:up.session.name,key:key};
+    await cloudMerge(up.session,true); // ☁️ first cloud login uploads this device's progress
+    enterAccount(key,user.name,
+     '☁️ Your account is now linked to the cloud — log in on any device and your progress follows you! Press CONTINUE to keep playing.',
+     '☁️ Your account is now linked to the cloud! Press PLAY to start your flower.');
+    return}
+   if(up.exists)note='☁️ A cloud account with this username uses a different password, so progress stays on this device for now. Log out and log in with the cloud password to link it.';
+   else if(up.offline){status='offline';
+    note='☁️ You are offline — progress saves on this device and will sync next time you log in with internet.'}
+   else note='☁️ Cloud linking did not work just now — progress saves on this device and will try again next login.'}
+  btn.disabled=false;loginFails=0;cloudSession=null;
+  enterAccount(key,user.name,
+   '👋 Welcome back! Your progress is saved in your account — press CONTINUE to keep playing.',
+   '👋 Welcome back! Press PLAY to start your flower.');
+  setCloudStatus(status);if(note)toast(note,'#7dd8ff',8000);
+  return}
+ btn.disabled=false;
+ if(!user&&orphanSaveFor(key)&&!cloud.offline){setAcctMode('create');document.getElementById('acctPassword2').value='';
+  setLoginMsg('🌸 Good news — your saved progress is still on this device! Only the account sign-in was lost. Type your password again in the second box, then tap 🌱 CREATE ACCOUNT &amp; PLAY — your progress will be waiting inside!',true);
+  beep(740,.12,'sine',.07);document.getElementById('acctPassword2').focus();return}
+ if(cloud.offline&&!user){setLoginMsg('☁️ You are offline and this device has no account with that username yet. Connect to the internet to log in to your cloud account — or tap 🌱 Create account to start on this device.',false);beep(320,.15,'square',.05);return}
+ if(cloud.offline&&user){setLoginMsg('🔑 That password is not right for the account on this device. If you changed your password on another device, connect to the internet and try again.',false);beep(220,.18,'sawtooth',.06);document.getElementById('acctPassword').select();return}
+ if(!user){setLoginMsg('🤔 No account with that username yet. Check the spelling — or tap 🌱 Create account to make one!',false);beep(320,.15,'square',.05);return}
+ loginFails++;
+ if(loginFails>=5){loginLockUntil=Date.now()+30000;loginFails=0;setLoginMsg('🔒 Too many wrong passwords — wait 30 seconds and try again.',false)}
+ else setLoginMsg('🔑 Oops — that password is not right for this account. Try again, slowly and carefully!',false);
+ beep(220,.18,'sawtooth',.06);document.getElementById('acctPassword').select()}
 function setChangePwMsg(txt,ok){const m=document.getElementById('changePwMsg');if(!txt){m.classList.add('hidden');m.textContent='';return}m.textContent=txt;m.className='rewardMsg '+(ok?'ok':'bad')}
 function openChangePw(){if(!currentAccount)return;changePwOpen=true;setChangePwMsg('',true);
  ['curPwInput','newPwInput','newPwInput2'].forEach(id=>document.getElementById(id).value='');
@@ -2543,11 +2805,37 @@ async function submitChangePw(){if(!currentAccount)return;
  const nw2=document.getElementById('newPwInput2').value;
  const store=readAccounts();const user=store.users[currentAccount.key];if(!user)return;
  if(await hashPassword(user.salt,cur)!==user.hash){setChangePwMsg('🔑 That is not your current password. Try again!',false);beep(220,.18,'sawtooth',.06);return}
- if(nw.length<4){setChangePwMsg('🔑 Your new password needs at least 4 characters.',false);return}
+ if(nw.length<6){setChangePwMsg('🔑 Your new password needs at least 6 characters.',false);return}
  if(nw!==nw2){setChangePwMsg('🔑 The two new passwords do not match. Type the same password in both boxes.',false);return}
+ const btn=document.getElementById('changePwSaveBtn');if(btn.disabled)return;btn.disabled=true;
  user.salt=randomSalt();user.hash=await hashPassword(user.salt,nw);
- if(!writeAccounts(store)){setChangePwMsg('⚠️ This device would not save the new password. Try again!',false);return}
- setChangePwMsg('✅ Password changed! Use your new password next time you log in.',true);beep(880,.14,'sine',.08);
+ if(!writeAccounts(store)){btn.disabled=false;setChangePwMsg('⚠️ This device would not save the new password. Try again!',false);return}
+ let msg='✅ Password changed! Use your new password next time you log in.';
+ if(cloudSession){ // ☁️ keep the cloud password in step with this device
+  if(!(await cloudUpdatePassword(cloudSession,nw)))
+   msg='✅ Password changed on this device, but the cloud did not update — on other devices, log in with your OLD password, then change it there too.'}
+ else{ // not linked yet: link now (this is also how a short old password gets its cloud account)
+  const li=await cloudLogIn(currentAccount.key,currentAccount.name,cur);
+  if(li.session){cloudSession=li.session;
+   const updated=await cloudUpdatePassword(li.session,nw);
+   const m=await cloudMerge(li.session,false);
+   if(m.blocked)msg='✅ Password changed and cloud linked! Newer cloud progress was found — log out and log in again to load it.';
+   else{queueCloudSync(true);
+    msg=updated?'✅ Password changed and your account is now linked to the cloud — progress will follow you to any device!':'✅ Password changed and cloud linked, but the cloud password did not update — on other devices, log in with your OLD password, then change it there too.'}}
+  else if(li.offline){setCloudStatus('offline');
+   msg='✅ Password changed! You are offline, so cloud linking will happen next time you log in with internet.'}
+  else{const up=await cloudSignUp(currentAccount.key,currentAccount.name,nw);
+   if(up.session){cloudSession=up.session;
+    const m=await cloudMerge(up.session,false);
+    if(m.blocked)msg='✅ Password changed and cloud linked! Newer cloud progress was found — log out and log in again to load it.';
+    else{queueCloudSync(true);
+     msg='✅ Password changed and your account is now linked to the cloud — progress will follow you to any device!'}}
+   else if(up.exists)msg='✅ Password changed on this device. A cloud account with this username uses a different password, so progress stays on this device for now.';
+   else if(up.offline){setCloudStatus('offline');
+    msg='✅ Password changed! You are offline, so cloud linking will happen next time you log in with internet.'}
+   else msg='✅ Password changed! Cloud linking did not work just now — it will try again next login.'}}
+ btn.disabled=false;
+ setChangePwMsg(msg,true);beep(880,.14,'sine',.08);
  ['curPwInput','newPwInput','newPwInput2'].forEach(id=>document.getElementById(id).value='')}
 document.getElementById('tabLogin').onclick=()=>{setAcctMode('login');setLoginMsg('',true);beep(620,.08,'sine',.05)};
 document.getElementById('tabCreate').onclick=()=>{setAcctMode('create');setLoginMsg('',true);beep(620,.08,'sine',.05)};
@@ -4707,7 +4995,43 @@ var FULL=[
 ["Third server · 95 MB · fast", "第三个服务器 · 95 MB · 快", "Tercer servidor · 95 MB · rápido", "Troisième serveur · 95 Mo · rapide", "3つ目のサーバー · 95 MB · はやい", "세 번째 서버 · 95 MB · 빠름", "Dritter Server · 95 MB · schnell", "Terceiro servidor · 95 MB · rápido", "Третий сервер · 95 МБ · быстро", "الخادم الثالث · 95 ميغابايت · سريع", "तीसरा सर्वर · 95 MB · तेज़"],
 ["Downloading game", "正在下载游戏", "Descargando el juego", "Téléchargement du jeu", "ゲームをダウンロード中", "게임 다운로드 중", "Spiel wird heruntergeladen", "A descarregar o jogo", "Скачивание игры", "جارٍ تنزيل اللعبة", "गेम डाउनलोड हो रहा है"],
 ["Please wait…", "请稍等…", "Espera un momento…", "Attends un instant…", "ちょっと待ってね…", "잠깐만 기다리세요…", "Bitte warten…", "Espera um momento…", "Подожди немного…", "انتظر قليلًا…", "थोड़ा रुको…"],
-["Download complete!", "下载完成！", "¡Descarga completa!", "Téléchargement terminé !", "ダウンロード完了！", "다운로드 완료!", "Download fertig!", "Descarga completa!", "Скачивание завершено!", "اكتمل التنزيل!", "डाउनलोड पूरा!"]
+["Download complete!", "下载完成！", "¡Descarga completa!", "Téléchargement terminé !", "ダウンロード完了！", "다운로드 완료!", "Download fertig!", "Descarga completa!", "Скачивание завершено!", "اكتمل التنزيل!", "डाउनलोड पूरा!"],
+["☁️ Saved", "☁️ 已保存", "☁️ Guardado", "☁️ Enregistré", "☁️ 保存済み", "☁️ 저장됨", "☁️ Gespeichert", "☁️ Guardado", "☁️ Сохранено", "☁️ تم الحفظ", "☁️ सेव हो गया"],
+["☁️ Syncing…", "☁️ 同步中…", "☁️ Sincronizando…", "☁️ Synchronisation…", "☁️ 同期中…", "☁️ 동기화 중…", "☁️ Synchronisieren…", "☁️ A sincronizar…", "☁️ Синхронизация…", "☁️ جارٍ المزامنة…", "☁️ सिंक हो रहा है…"],
+["☁️ Offline — saved on this device", "☁️ 离线 — 已保存在这台设备上", "☁️ Sin conexión — guardado en este dispositivo", "☁️ Hors ligne — enregistré sur cet appareil", "☁️ オフライン — このデバイスに保存済み", "☁️ 오프라인 — 이 기기에 저장됨", "☁️ Offline — auf diesem Gerät gespeichert", "☁️ Offline — guardado neste aparelho", "☁️ Офлайн — сохранено на этом устройстве", "☁️ غير متصل — تم الحفظ على هذا الجهاز", "☁️ ऑफ़लाइन — इस डिवाइस पर सेव है"],
+["☁️ Not linked — saved on this device", "☁️ 未连接云端 — 已保存在这台设备上", "☁️ Sin vincular — guardado en este dispositivo", "☁️ Non lié — enregistré sur cet appareil", "☁️ 未連携 — このデバイスに保存済み", "☁️ 연결 안 됨 — 이 기기에 저장됨", "☁️ Nicht verknüpft — auf diesem Gerät gespeichert", "☁️ Não ligado — guardado neste aparelho", "☁️ Не связано — сохранено на этом устройстве", "☁️ غير مرتبط — تم الحفظ على هذا الجهاز", "☁️ लिंक नहीं — इस डिवाइस पर सेव है"],
+["☁️ Creating your account…", "☁️ 正在创建你的账号…", "☁️ Creando tu cuenta…", "☁️ Création de ton compte…", "☁️ アカウント作成中…", "☁️ 계정 만드는 중…", "☁️ Konto wird erstellt…", "☁️ A criar a tua conta…", "☁️ Создание аккаунта…", "☁️ جارٍ إنشاء حسابك…", "☁️ तुम्हारा खाता बन रहा है…"],
+["☁️ Logging in…", "☁️ 正在登录…", "☁️ Iniciando sesión…", "☁️ Connexion…", "☁️ ログイン中…", "☁️ 로그인 중…", "☁️ Anmelden…", "☁️ A entrar…", "☁️ Вход…", "☁️ جارٍ تسجيل الدخول…", "☁️ लॉग इन हो रहा है…"],
+["Your progress auto-saves to your cloud account and on this device. For extra safety, tap", "你的进度会自动保存到云端账号和这台设备上。为了更安全，点", "Tu progreso se guarda solo en tu cuenta en la nube y en este dispositivo. Para más seguridad, toca", "Ta progression s'enregistre toute seule dans ton compte cloud et sur cet appareil. Pour plus de sécurité, touche", "進行状況はクラウドアカウントとこのデバイスに自動保存されるよ。念のため、タップして", "진행 상황은 클라우드 계정과 이 기기에 자동 저장돼요. 더 안전하게, 탭하세요", "Dein Fortschritt speichert sich automatisch in deinem Cloud-Konto und auf diesem Gerät. Für extra Sicherheit tippe auf", "O teu progresso guarda-se sozinho na tua conta na nuvem e neste aparelho. Para mais segurança, toca", "Прогресс сам сохраняется в облачный аккаунт и на это устройство. Для надёжности нажми", "يُحفظ تقدمك تلقائيًا في حسابك السحابي وعلى هذا الجهاز. لمزيد من الأمان، اضغط", "तुम्हारी प्रगति तुम्हारे क्लाउड खाते और इस डिवाइस पर अपने आप सेव होती है। extra सुरक्षा के लिए टैप करो"],
+["only someone who knows them can get into your account. Your progress is saved in the ☁️ cloud, so log in on any device and it follows you!", "只有知道用户名和密码的人才能进入你的账号。你的进度保存在☁️云端，在任何设备上登录都会跟着你！", "solo quien los sepa puede entrar en tu cuenta. Tu progreso se guarda en la ☁️ nube, ¡inicia sesión en cualquier dispositivo y te sigue!", "seul quelqu'un qui les connaît peut entrer dans ton compte. Ta progression est enregistrée dans le ☁️ cloud : connecte-toi sur n'importe quel appareil et elle te suit !", "知っている人だけがアカウントに入れるよ。進行状況は☁️クラウドに保存されるから、どのデバイスでログインしてもついてくるよ！", "아는 사람만 계정에 들어갈 수 있어요. 진행 상황은 ☁️ 클라우드에 저장되어 어떤 기기에서 로그인해도 따라와요!", "nur wer sie kennt, kommt in dein Konto. Dein Fortschritt wird in der ☁️ Cloud gespeichert — melde dich auf jedem Gerät an und er folgt dir!", "só quem os souber pode entrar na tua conta. O teu progresso fica guardado na ☁️ nuvem: entra em qualquer aparelho e ele segue-te!", "только тот, кто их знает, войдёт в твой аккаунт. Прогресс сохраняется в ☁️ облаке: войди на любом устройстве — и он с тобой!", "فقط من يعرفهما يمكنه الدخول إلى حسابك. تقدمك محفوظ في ☁️ السحابة، سجّل الدخول على أي جهاز وسيتبعك!", "सिर्फ़ जानने वाला ही तुम्हारे खाते में जा सकता है। तुम्हारी प्रगति ☁️ क्लाउड में सेव होती है — किसी भी डिवाइस पर लॉग इन करो, वह तुम्हारे साथ आएगी!"],
+["and your flower's progress will be saved in your ☁️ cloud account — play on any device!", "你的花的进度会保存在☁️云端账号里 — 在任何设备上都能玩！", "y el progreso de tu flor se guardará en tu cuenta ☁️ en la nube: ¡juega en cualquier dispositivo!", "et la progression de ta fleur sera enregistrée dans ton compte ☁️ cloud — joue sur n'importe quel appareil !", "花の進行状況は☁️クラウドアカウントに保存されるよ — どのデバイスでも遊べる！", "꽃의 진행 상황이 ☁️ 클라우드 계정에 저장돼요 — 어떤 기기에서든 플레이하세요!", "und der Fortschritt deiner Blume wird in deinem ☁️ Cloud-Konto gespeichert — spiel auf jedem Gerät!", "e o progresso da tua flor fica guardado na tua conta ☁️ na nuvem — joga em qualquer aparelho!", "и прогресс твоего цветка сохранится в ☁️ облачном аккаунте — играй на любом устройстве!", "وسيُحفظ تقدم زهرتك في حسابك ☁️ السحابي — العب على أي جهاز!", "और तुम्हारे फूल की प्रगति तुम्हारे ☁️ क्लाउड खाते में सेव होगी — किसी भी डिवाइस पर खेलो!"],
+["That username already has a cloud account. Log in with its password — your progress will follow you!", "这个用户名已经有云端账号了。用它的密码登录 — 你的进度会跟着你！", "Ese nombre de usuario ya tiene una cuenta en la nube. Inicia sesión con su contraseña: ¡tu progreso te seguirá!", "Ce nom d'utilisateur a déjà un compte cloud. Connecte-toi avec son mot de passe — ta progression te suivra !", "そのユーザー名にはもうクラウドアカウントがあるよ。そのパスワードでログインしてね — 進行状況がついてくるよ！", "그 사용자 이름에는 이미 클라우드 계정이 있어요. 그 비밀번호로 로그인하세요 — 진행 상황이 따라와요!", "Dieser Benutzername hat schon ein Cloud-Konto. Melde dich mit seinem Passwort an — dein Fortschritt folgt dir!", "Esse nome de utilizador já tem uma conta na nuvem. Entra com a palavra-passe dela — o teu progresso segue-te!", "У этого имени уже есть облачный аккаунт. Войди с его паролем — прогресс будет с тобой!", "اسم المستخدم هذا لديه حساب سحابي بالفعل. سجّل الدخول بكلمة مروره — سيتبعك تقدمك!", "इस यूज़रनेम का क्लाउड खाता पहले से है। उसके पासवर्ड से लॉग इन करो — तुम्हारी प्रगति साथ आएगी!"],
+["Your password needs at least 6 characters.", "你的密码至少需要 6 个字符。", "Tu contraseña necesita al menos 6 caracteres.", "Ton mot de passe doit avoir au moins 6 caractères.", "パスワードは6文字以上必要だよ。", "비밀번호는 6자 이상 필요해요.", "Dein Passwort braucht mindestens 6 Zeichen.", "A tua palavra-passe precisa de pelo menos 6 caracteres.", "Пароль должен быть не короче 6 символов.", "كلمة المرور تحتاج إلى 6 أحرف على الأقل.", "तुम्हारे पासवर्ड में कम से कम 6 अक्षर चाहिए।"],
+["Your new password needs at least 6 characters.", "你的新密码至少需要 6 个字符。", "Tu nueva contraseña necesita al menos 6 caracteres.", "Ton nouveau mot de passe doit avoir au moins 6 caractères.", "新しいパスワードは6文字以上必要だよ。", "새 비밀번호는 6자 이상 필요해요.", "Dein neues Passwort braucht mindestens 6 Zeichen.", "A tua nova palavra-passe precisa de pelo menos 6 caracteres.", "Новый пароль должен быть не короче 6 символов.", "كلمة المرور الجديدة تحتاج إلى 6 أحرف على الأقل.", "तुम्हारे नए पासवर्ड में कम से कम 6 अक्षर चाहिए।"],
+["That password is too weak for the cloud account. Pick a longer one — at least 6 characters!", "这个密码对云端账号来说太弱了。选一个更长的 — 至少 6 个字符！", "Esa contraseña es demasiado débil para la cuenta en la nube. Elige una más larga: ¡al menos 6 caracteres!", "Ce mot de passe est trop faible pour le compte cloud. Choisis-en un plus long — au moins 6 caractères !", "そのパスワードはクラウドアカウントには弱すぎるよ。もっと長いのを選んでね — 6文字以上！", "그 비밀번호는 클라우드 계정에 너무 약해요. 더 긴 걸 고르세요 — 6자 이상!", "Dieses Passwort ist zu schwach für das Cloud-Konto. Wähl ein längeres — mindestens 6 Zeichen!", "Essa palavra-passe é fraca demais para a conta na nuvem. Escolhe uma mais longa — pelo menos 6 caracteres!", "Этот пароль слишком слабый для облачного аккаунта. Выбери длиннее — минимум 6 символов!", "كلمة المرور هذه ضعيفة جدًا للحساب السحابي. اختر واحدة أطول — 6 أحرف على الأقل!", "यह पासवर्ड क्लाउड खाते के लिए बहुत कमज़ोर है। लंबा चुनो — कम से कम 6 अक्षर!"],
+["Welcome back! Your cloud progress is here — press CONTINUE to keep playing.", "欢迎回来！你的云端进度在这里 — 点继续接着玩。", "¡Bienvenido de nuevo! Tu progreso en la nube está aquí: pulsa CONTINUAR para seguir jugando.", "Bon retour ! Ta progression cloud est là — appuie sur CONTINUER pour continuer à jouer.", "おかえり！クラウドの進行状況がここにあるよ — つづけるを押して遊ぼう。", "다시 오신 걸 환영해요! 클라우드 진행 상황이 여기 있어요 — 계속하기를 눌러 플레이하세요.", "Willkommen zurück! Dein Cloud-Fortschritt ist hier — drück WEITER und spiel weiter.", "Bem-vindo de volta! O teu progresso na nuvem está aqui — prime CONTINUAR para continuar a jogar.", "С возвращением! Твой облачный прогресс здесь — нажми ПРОДОЛЖИТЬ и играй дальше.", "مرحبًا بعودتك! تقدمك السحابي هنا — اضغط تابع لمواصلة اللعب.", "वापस स्वागत है! तुम्हारी क्लाउड प्रगति यहाँ है — जारी रखो दबाकर खेलते रहो।"],
+["Your account is now linked to the cloud — log in on any device and your progress follows you! Press CONTINUE to keep playing.", "你的账号现在已连接到云端 — 在任何设备上登录，你的进度都会跟着你！点继续接着玩。", "Tu cuenta ya está vinculada a la nube: inicia sesión en cualquier dispositivo y tu progreso te sigue. Pulsa CONTINUAR para seguir jugando.", "Ton compte est maintenant lié au cloud — connecte-toi sur n'importe quel appareil et ta progression te suit ! Appuie sur CONTINUER pour continuer à jouer.", "アカウントがクラウドと連携したよ — どのデバイスでログインしても進行状況がついてくる！つづけるを押して遊ぼう。", "계정이 이제 클라우드에 연결됐어요 — 어떤 기기에서 로그인해도 진행 상황이 따라와요! 계속하기를 눌러 플레이하세요.", "Dein Konto ist jetzt mit der Cloud verknüpft — melde dich auf jedem Gerät an und dein Fortschritt folgt dir! Drück WEITER und spiel weiter.", "A tua conta está agora ligada à nuvem — entra em qualquer aparelho e o teu progresso segue-te! Prime CONTINUAR para continuar a jogar.", "Твой аккаунт теперь связан с облаком — войди на любом устройстве, и прогресс с тобой! Нажми ПРОДОЛЖИТЬ и играй дальше.", "حسابك مرتبط الآن بالسحابة — سجّل الدخول على أي جهاز وسيتبعك تقدمك! اضغط تابع لمواصلة اللعب.", "तुम्हारा खाता अब क्लाउड से लिंक है — किसी भी डिवाइस पर लॉग इन करो, प्रगति साथ आएगी! जारी रखो दबाकर खेलते रहो।"],
+["Your progress syncs to the cloud, so you can log in on any device.", "你的进度会同步到云端，所以你可以在任何设备上登录。", "Tu progreso se sincroniza con la nube, así que puedes iniciar sesión en cualquier dispositivo.", "Ta progression se synchronise avec le cloud, tu peux donc te connecter sur n'importe quel appareil.", "進行状況はクラウドに同期されるから、どのデバイスでもログインできるよ。", "진행 상황이 클라우드에 동기화되어 어떤 기기에서든 로그인할 수 있어요.", "Dein Fortschritt synchronisiert sich mit der Cloud, du kannst dich also auf jedem Gerät anmelden.", "O teu progresso sincroniza com a nuvem, por isso podes entrar em qualquer aparelho.", "Прогресс синхронизируется с облаком, так что можно входить на любом устройстве.", "يتزامن تقدمك مع السحابة، لذا يمكنك تسجيل الدخول على أي جهاز.", "तुम्हारी प्रगति क्लाउड से सिंक होती है, इसलिए तुम किसी भी डिवाइस पर लॉग इन कर सकते हो।"],
+["Your progress will sync to the cloud.", "你的进度会同步到云端。", "Tu progreso se sincronizará con la nube.", "Ta progression se synchronisera avec le cloud.", "進行状況はクラウドに同期されるよ。", "진행 상황이 클라우드에 동기화될 거예요.", "Dein Fortschritt wird sich mit der Cloud synchronisieren.", "O teu progresso vai sincronizar com a nuvem.", "Прогресс будет синхронизироваться с облаком.", "سيتزامن تقدمك مع السحابة.", "तुम्हारी प्रगति क्लाउड से सिंक होगी।"],
+["now synced to the cloud.", "现在已同步到云端。", "ahora sincronizado con la nube.", "maintenant synchronisé avec le cloud.", "クラウドに同期済みだよ。", "이제 클라우드에 동기화됐어요.", "jetzt mit der Cloud synchronisiert.", "agora sincronizado com a nuvem.", "теперь синхронизировано с облаком.", "تمت مزامنته الآن مع السحابة.", "अब क्लाउड से सिंक है।"],
+["now syncs to the cloud!", "现在会同步到云端！", "¡ahora se sincroniza con la nube!", "se synchronise maintenant avec le cloud !", "クラウドに同期されるようになったよ！", "이제 클라우드에 동기화돼요!", "synchronisiert sich jetzt mit der Cloud!", "agora sincroniza com a nuvem!", "теперь синхронизируется с облаком!", "يتزامن الآن مع السحابة!", "अब क्लाउड से सिंक होता है!"],
+["You are offline — progress saves on this device and will sync next time you log in with internet.", "你现在离线 — 进度保存在这台设备上，下次有网登录时会同步。", "Estás sin conexión: el progreso se guarda en este dispositivo y se sincronizará la próxima vez que inicies sesión con internet.", "Tu es hors ligne — la progression s'enregistre sur cet appareil et se synchronisera à ta prochaine connexion avec internet.", "オフラインだよ — 進行状況はこのデバイスに保存されて、次にネットでログインしたときに同期されるよ。", "오프라인이에요 — 진행 상황은 이 기기에 저장되고, 다음에 인터넷으로 로그인하면 동기화돼요.", "Du bist offline — der Fortschritt speichert sich auf diesem Gerät und synchronisiert sich bei der nächsten Anmeldung mit Internet.", "Estás offline — o progresso guarda-se neste aparelho e sincroniza da próxima vez que entrares com internet.", "Ты офлайн — прогресс сохраняется на этом устройстве и синхронизируется при следующем входе с интернетом.", "أنت غير متصل — يُحفظ التقدم على هذا الجهاز وسيتزامن في المرة القادمة التي تسجل فيها الدخول مع الإنترنت.", "तुम ऑफ़लाइन हो — प्रगति इस डिवाइस पर सेव होती है और अगली बार इंटरनेट से लॉग इन करने पर सिंक होगी।"],
+["You are offline — progress saves on this device and will link to the cloud next time you log in with internet.", "你现在离线 — 进度保存在这台设备上，下次有网登录时会连接到云端。", "Estás sin conexión: el progreso se guarda en este dispositivo y se vinculará a la nube la próxima vez que inicies sesión con internet.", "Tu es hors ligne — la progression s'enregistre sur cet appareil et se liera au cloud à ta prochaine connexion avec internet.", "オフラインだよ — 進行状況はこのデバイスに保存されて、次にネットでログインしたときにクラウドと連携するよ。", "오프라인이에요 — 진행 상황은 이 기기에 저장되고, 다음에 인터넷으로 로그인하면 클라우드에 연결돼요.", "Du bist offline — der Fortschritt speichert sich auf diesem Gerät und verknüpft sich bei der nächsten Anmeldung mit Internet mit der Cloud.", "Estás offline — o progresso guarda-se neste aparelho e liga-se à nuvem da próxima vez que entrares com internet.", "Ты офлайн — прогресс сохраняется на этом устройстве и свяжется с облаком при следующем входе с интернетом.", "أنت غير متصل — يُحفظ التقدم على هذا الجهاز وسيرتبط بالسحابة في المرة القادمة التي تسجل فيها الدخول مع الإنترنت.", "तुम ऑफ़लाइन हो — प्रगति इस डिवाइस पर सेव होती है और अगली बार इंटरनेट से लॉग इन करने पर क्लाउड से लिंक होगी।"],
+["To link your progress to the cloud, change your password to at least 6 characters (Pause → Change password). Progress saves on this device for now.", "要把进度连接到云端，请把密码改成至少 6 个字符（暂停 → 修改密码）。进度暂时保存在这台设备上。", "Para vincular tu progreso a la nube, cambia tu contraseña a al menos 6 caracteres (Pausa → Cambiar contraseña). Por ahora el progreso se guarda en este dispositivo.", "Pour lier ta progression au cloud, change ton mot de passe pour au moins 6 caractères (Pause → Changer le mot de passe). Pour l'instant, la progression s'enregistre sur cet appareil.", "進行状況をクラウドと連携するには、パスワードを6文字以上に変えてね（ポーズ → パスワード変更）。今はこのデバイスに保存されるよ。", "진행 상황을 클라우드에 연결하려면 비밀번호를 6자 이상으로 바꾸세요 (일시정지 → 비밀번호 변경). 지금은 이 기기에 저장돼요.", "Um deinen Fortschritt mit der Cloud zu verknüpfen, ändere dein Passwort auf mindestens 6 Zeichen (Pause → Passwort ändern). Der Fortschritt speichert sich vorerst auf diesem Gerät.", "Para ligar o teu progresso à nuvem, muda a palavra-passe para pelo menos 6 caracteres (Pausa → Mudar palavra-passe). Por agora, o progresso guarda-se neste aparelho.", "Чтобы связать прогресс с облаком, измени пароль минимум на 6 символов (Пауза → Изменить пароль). Пока прогресс сохраняется на этом устройстве.", "لربط تقدمك بالسحابة، غيّر كلمة المرور إلى 6 أحرف على الأقل (إيقاف مؤقت ← تغيير كلمة المرور). يُحفظ التقدم على هذا الجهاز في الوقت الحالي.", "अपनी प्रगति को क्लाउड से लिंक करने के लिए पासवर्ड कम से कम 6 अक्षरों का करो (रुको → पासवर्ड बदलो)। अभी प्रगति इस डिवाइस पर सेव होती है।"],
+["A cloud account with this username uses a different password, so progress stays on this device for now. Log out and log in with the cloud password to link it.", "这个用户名的云端账号用的是另一个密码，所以进度暂时留在这台设备上。退出后用云端密码登录就能连接。", "Una cuenta en la nube con este nombre usa otra contraseña, así que el progreso se queda en este dispositivo por ahora. Sal e inicia sesión con la contraseña de la nube para vincularla.", "Un compte cloud avec ce nom utilise un autre mot de passe, la progression reste donc sur cet appareil pour l'instant. Déconnecte-toi et reconnecte-toi avec le mot de passe cloud pour la lier.", "このユーザー名のクラウドアカウントは別のパスワードを使っているから、進行状況は今はこのデバイスに残るよ。ログアウトしてクラウドのパスワードでログインすると連携できるよ。", "이 사용자 이름의 클라우드 계정은 다른 비밀번호를 사용해서 진행 상황이 지금은 이 기기에 남아요. 로그아웃하고 클라우드 비밀번호로 로그인하면 연결돼요.", "Ein Cloud-Konto mit diesem Namen nutzt ein anderes Passwort, der Fortschritt bleibt also vorerst auf diesem Gerät. Melde dich ab und mit dem Cloud-Passwort wieder an, um ihn zu verknüpfen.", "Uma conta na nuvem com este nome usa outra palavra-passe, por isso o progresso fica neste aparelho por agora. Sai e entra com a palavra-passe da nuvem para o ligar.", "Облачный аккаунт с этим именем использует другой пароль, поэтому прогресс пока остаётся на этом устройстве. Выйди и войди с облачным паролем, чтобы связать его.", "حساب سحابي بهذا الاسم يستخدم كلمة مرور مختلفة، لذا يبقى التقدم على هذا الجهاز في الوقت الحالي. سجّل الخروج ثم الدخول بكلمة مرور السحابة لربطه.", "इस यूज़रनेम का क्लाउड खाता दूसरा पासवर्ड इस्तेमाल करता है, इसलिए प्रगति अभी इस डिवाइस पर रहती है। लिंक करने के लिए लॉग आउट करके क्लाउड पासवर्ड से लॉग इन करो।"],
+["Cloud linking did not work just now — progress saves on this device and will try again next login.", "云端连接这次没成功 — 进度保存在这台设备上，下次登录会再试。", "La vinculación a la nube no funcionó ahora: el progreso se guarda en este dispositivo y se intentará de nuevo en el próximo inicio de sesión.", "La liaison au cloud n'a pas marché cette fois — la progression s'enregistre sur cet appareil et réessaiera à la prochaine connexion.", "クラウド連携が今回はうまくいかなかったよ — 進行状況はこのデバイスに保存されて、次のログインでまた試すよ。", "클라우드 연결이 이번에는 안 됐어요 — 진행 상황은 이 기기에 저장되고 다음 로그인 때 다시 시도해요.", "Die Cloud-Verknüpfung hat diesmal nicht geklappt — der Fortschritt speichert sich auf diesem Gerät und versucht es bei der nächsten Anmeldung wieder.", "A ligação à nuvem não funcionou agora — o progresso guarda-se neste aparelho e tenta outra vez no próximo início de sessão.", "Связь с облаком сейчас не удалась — прогресс сохраняется на этом устройстве и попробует снова при следующем входе.", "لم يعمل الربط بالسحابة الآن — يُحفظ التقدم على هذا الجهاز وسيحاول مرة أخرى عند تسجيل الدخول التالي.", "क्लाउड लिंक अभी काम नहीं किया — प्रगति इस डिवाइस पर सेव होती है और अगले लॉग इन पर फिर कोशिश होगी।"],
+["No account with that username yet. Check the spelling — or tap", "还没有这个用户名的账号。检查拼写 — 或者点", "Aún no hay cuenta con ese nombre de usuario. Revisa la ortografía, o toca", "Pas encore de compte avec ce nom d'utilisateur. Vérifie l'orthographe — ou touche", "そのユーザー名のアカウントはまだないよ。つづりを確認してね — またはタップして", "그 사용자 이름의 계정이 아직 없어요. 철자를 확인하세요 — 또는 탭하세요", "Noch kein Konto mit diesem Benutzernamen. Prüf die Schreibweise — oder tippe auf", "Ainda não há conta com esse nome de utilizador. Verifica a ortografia — ou toca", "Аккаунта с этим именем пока нет. Проверь написание — или нажми", "لا حساب باسم المستخدم هذا بعد. تحقق من الإملاء — أو اضغط", "इस यूज़रनेम का खाता अभी नहीं है। वर्तनी जाँचो — या टैप करो"],
+["You are offline and this device has no account with that username yet. Connect to the internet to log in to your cloud account — or tap", "你现在离线，这台设备上还没有这个用户名的账号。连上网登录你的云端账号 — 或者点", "Estás sin conexión y este dispositivo aún no tiene cuenta con ese nombre. Conéctate a internet para entrar en tu cuenta en la nube, o toca", "Tu es hors ligne et cet appareil n'a pas encore de compte avec ce nom. Connecte-toi à internet pour entrer dans ton compte cloud — ou touche", "オフラインで、このデバイスにはそのユーザー名のアカウントがまだないよ。ネットにつないでクラウドアカウントにログインしてね — またはタップして", "오프라인이고 이 기기에는 그 사용자 이름의 계정이 아직 없어요. 인터넷에 연결해 클라우드 계정에 로그인하세요 — 또는 탭하세요", "Du bist offline und dieses Gerät hat noch kein Konto mit diesem Namen. Verbinde dich mit dem Internet, um dich in dein Cloud-Konto anzumelden — oder tippe auf", "Estás offline e este aparelho ainda não tem conta com esse nome. Liga-te à internet para entrares na tua conta na nuvem — ou toca", "Ты офлайн, и на этом устройстве пока нет аккаунта с этим именем. Подключись к интернету, чтобы войти в облачный аккаунт, — или нажми", "أنت غير متصل وهذا الجهاز ليس لديه حساب بهذا الاسم بعد. اتصل بالإنترنت لتسجيل الدخول إلى حسابك السحابي — أو اضغط", "तुम ऑफ़लाइन हो और इस डिवाइस पर इस यूज़रनेम का खाता अभी नहीं है। अपने क्लाउड खाते में लॉग इन करने के लिए इंटरनेट से जुड़ो — या टैप करो"],
+["Create account to start on this device.", "创建账号，在这台设备上开始。", "Crear cuenta para empezar en este dispositivo.", "Créer un compte pour commencer sur cet appareil.", "アカウント作成をタップしてこのデバイスで始めよう。", "계정 만들기를 탭해 이 기기에서 시작하세요.", "Konto erstellen, um auf diesem Gerät zu starten.", "Criar conta para começar neste aparelho.", "Создать аккаунт, чтобы начать на этом устройстве.", "إنشاء حساب للبدء على هذا الجهاز.", "इस डिवाइस पर शुरू करने के लिए खाता बनाओ टैप करो।"],
+["That password is not right for the account on this device. If you changed your password on another device, connect to the internet and try again.", "这个密码不对这台设备上的账号。如果你 在另一台设备上改过密码，连上网再试一次。", "Esa contraseña no es correcta para la cuenta de este dispositivo. Si cambiaste tu contraseña en otro dispositivo, conéctate a internet e inténtalo de nuevo.", "Ce mot de passe n'est pas le bon pour le compte de cet appareil. Si tu as changé ton mot de passe sur un autre appareil, connecte-toi à internet et réessaie.", "そのパスワードはこのデバイスのアカウントのものじゃないよ。別のデバイスでパスワードを変えたなら、ネットにつないでもう一度試してね。", "그 비밀번호는 이 기기 계정의 비밀번호가 아니에요. 다른 기기에서 비밀번호를 바꿨다면 인터넷에 연결해 다시 시도하세요.", "Dieses Passwort stimmt nicht für das Konto auf diesem Gerät. Wenn du dein Passwort auf einem anderen Gerät geändert hast, verbinde dich mit dem Internet und versuch es noch einmal.", "Essa palavra-passe não é a certa para a conta deste aparelho. Se mudaste a palavra-passe noutro aparelho, liga-te à internet e tenta outra vez.", "Этот пароль не подходит к аккаунту на этом устройстве. Если ты менял пароль на другом устройстве, подключись к интернету и попробуй снова.", "كلمة المرور هذه ليست صحيحة لحساب هذا الجهاز. إذا غيّرت كلمة المرور على جهاز آخر، اتصل بالإنترنت وحاول مرة أخرى.", "यह पासवर्ड इस डिवाइस के खाते का नहीं है। अगर तुमने दूसरे डिवाइस पर पासवर्ड बदला था, तो इंटरनेट से जुड़कर फिर कोशिश करो।"],
+["Cloud progress found — log out and log in again to load it. Your progress here is saved on this device.", "发现云端进度 — 退出再登录就能加载它。你这里的进度已保存在这台设备上。", "Progreso en la nube encontrado: sal y vuelve a iniciar sesión para cargarlo. Tu progreso aquí está guardado en este dispositivo.", "Progression cloud trouvée — déconnecte-toi et reconnecte-toi pour la charger. Ta progression ici est enregistrée sur cet appareil.", "クラウドの進行状況が見つかったよ — ログアウトしてログインし直すと読み込めるよ。ここの進行状況はこのデバイスに保存済みだよ。", "클라우드 진행 상황을 찾았어요 — 로그아웃하고 다시 로그인하면 불러와요. 여기의 진행 상황은 이 기기에 저장됐어요.", "Cloud-Fortschritt gefunden — melde dich ab und wieder an, um ihn zu laden. Dein Fortschritt hier ist auf diesem Gerät gespeichert.", "Progresso na nuvem encontrado — sai e volta a entrar para o carregar. O teu progresso aqui está guardado neste aparelho.", "Найден облачный прогресс — выйди и войди снова, чтобы загрузить его. Твой прогресс здесь сохранён на этом устройстве.", "تم العثور على تقدم سحابي — سجّل الخروج ثم الدخول مرة أخرى لتحميله. تقدمك هنا محفوظ على هذا الجهاز.", "क्लाउड प्रगति मिली — उसे लोड करने के लिए लॉग आउट करके फिर लॉग इन करो। तुम्हारी यहाँ की प्रगति इस डिवाइस पर सेव है।"],
+["Newer cloud progress found — log out and log in again to load it. Your progress here is saved on this device.", "发现更新的云端进度 — 退出再登录就能加载它。你这里的进度已保存在这台设备上。", "Progreso en la nube más nuevo encontrado: sal y vuelve a iniciar sesión para cargarlo. Tu progreso aquí está guardado en este dispositivo.", "Progression cloud plus récente trouvée — déconnecte-toi et reconnecte-toi pour la charger. Ta progression ici est enregistrée sur cet appareil.", "もっと新しいクラウドの進行状況が見つかったよ — ログアウトしてログインし直すと読み込めるよ。ここの進行状況はこのデバイスに保存済みだよ。", "더 새로운 클라우드 진행 상황을 찾았어요 — 로그아웃하고 다시 로그인하면 불러와요. 여기의 진행 상황은 이 기기에 저장됐어요.", "Neuerer Cloud-Fortschritt gefunden — melde dich ab und wieder an, um ihn zu laden. Dein Fortschritt hier ist auf diesem Gerät gespeichert.", "Progresso na nuvem mais novo encontrado — sai e volta a entrar para o carregar. O teu progresso aqui está guardado neste aparelho.", "Найден более новый облачный прогресс — выйди и войди снова, чтобы загрузить его. Твой прогресс здесь сохранён на этом устройстве.", "تم العثور على تقدم سحابي أحدث — سجّل الخروج ثم الدخول مرة أخرى لتحميله. تقدمك هنا محفوظ على هذا الجهاز.", "नई क्लाउड प्रगति मिली — उसे लोड करने के लिए लॉग आउट करके फिर लॉग इन करो। तुम्हारी यहाँ की प्रगति इस डिवाइस पर सेव है।"],
+["Password changed and your account is now linked to the cloud — progress will follow you to any device!", "密码已修改，你的账号现在已连接到云端 — 进度会跟着你到任何设备！", "¡Contraseña cambiada y tu cuenta ya está vinculada a la nube: el progreso te seguirá a cualquier dispositivo!", "Mot de passe changé et ton compte est maintenant lié au cloud — ta progression te suivra sur n'importe quel appareil !", "パスワードを変更して、アカウントがクラウドと連携したよ — 進行状況がどのデバイスにもついてくる！", "비밀번호가 바뀌었고 계정이 이제 클라우드에 연결됐어요 — 진행 상황이 어떤 기기에도 따라와요!", "Passwort geändert und dein Konto ist jetzt mit der Cloud verknüpft — dein Fortschritt folgt dir auf jedes Gerät!", "Palavra-passe mudada e a tua conta está agora ligada à nuvem — o progresso segue-te para qualquer aparelho!", "Пароль изменён, и твой аккаунт теперь связан с облаком — прогресс будет с тобой на любом устройстве!", "تم تغيير كلمة المرور وحسابك مرتبط الآن بالسحابة — سيتبعك تقدمك إلى أي جهاز!", "पासवर्ड बदल गया और तुम्हारा खाता अब क्लाउड से लिंक है — प्रगति किसी भी डिवाइस पर साथ आएगी!"],
+["Password changed and cloud linked! Newer cloud progress was found — log out and log in again to load it.", "密码已修改，云端已连接！发现更新的云端进度 — 退出再登录就能加载它。", "¡Contraseña cambiada y nube vinculada! Se encontró progreso en la nube más nuevo: sal y vuelve a iniciar sesión para cargarlo.", "Mot de passe changé et cloud lié ! Une progression cloud plus récente a été trouvée — déconnecte-toi et reconnecte-toi pour la charger.", "パスワードを変更してクラウドと連携したよ！もっと新しいクラウドの進行状況が見つかったよ — ログアウトしてログインし直すと読み込めるよ。", "비밀번호가 바뀌었고 클라우드에 연결됐어요! 더 새로운 클라우드 진행 상황을 찾았어요 — 로그아웃하고 다시 로그인하면 불러와요.", "Passwort geändert und Cloud verknüpft! Neuerer Cloud-Fortschritt gefunden — melde dich ab und wieder an, um ihn zu laden.", "Palavra-passe mudada e nuvem ligada! Foi encontrado progresso na nuvem mais novo — sai e volta a entrar para o carregar.", "Пароль изменён и облако связано! Найден более новый облачный прогресс — выйди и войди снова, чтобы загрузить его.", "تم تغيير كلمة المرور وربط السحابة! تم العثور على تقدم سحابي أحدث — سجّل الخروج ثم الدخول مرة أخرى لتحميله.", "पासवर्ड बदल गया और क्लाउड लिंक हो गया! नई क्लाउड प्रगति मिली — उसे लोड करने के लिए लॉग आउट करके फिर लॉग इन करो।"],
+["Password changed on this device, but the cloud did not update — on other devices, log in with your OLD password, then change it there too.", "密码已在这台设备上修改，但云端没有更新 — 在其他设备上用旧密码登录，然后在那里也改一次。", "Contraseña cambiada en este dispositivo, pero la nube no se actualizó: en otros dispositivos, inicia sesión con tu contraseña ANTIGUA y cámbiala allí también.", "Mot de passe changé sur cet appareil, mais le cloud ne s'est pas mis à jour — sur les autres appareils, connecte-toi avec ton ANCIEN mot de passe, puis change-le là aussi.", "パスワードはこのデバイスで変更されたけど、クラウドは更新されなかったよ — 他のデバイスでは古いパスワードでログインして、そこで変えてね。", "비밀번호는 이 기기에서 바뀌었지만 클라우드는 업데이트되지 않았어요 — 다른 기기에서는 옛 비밀번호로 로그인한 뒤 거기서도 바꾸세요.", "Passwort auf diesem Gerät geändert, aber die Cloud wurde nicht aktualisiert — melde dich auf anderen Geräten mit deinem ALTEN Passwort an und ändere es dort auch.", "Palavra-passe mudada neste aparelho, mas a nuvem não atualizou — noutros aparelhos, entra com a palavra-passe ANTIGA e muda-a lá também.", "Пароль изменён на этом устройстве, но облако не обновилось — на других устройствах войди со СТАРЫМ паролем и измени его там тоже.", "تم تغيير كلمة المرور على هذا الجهاز، لكن السحابة لم تتحدث — على الأجهزة الأخرى، سجّل الدخول بكلمة المرور القديمة ثم غيّرها هناك أيضًا.", "पासवर्ड इस डिवाइस पर बदल गया, लेकिन क्लाउड अपडेट नहीं हुआ — दूसरे डिवाइसों पर पुराने पासवर्ड से लॉग इन करके वहाँ भी बदलो।"],
+["Password changed! You are offline, so cloud linking will happen next time you log in with internet.", "密码已修改！你现在离线，云端连接会在下次有网登录时完成。", "¡Contraseña cambiada! Estás sin conexión, así que la vinculación a la nube ocurrirá la próxima vez que inicies sesión con internet.", "Mot de passe changé ! Tu es hors ligne, la liaison au cloud se fera à ta prochaine connexion avec internet.", "パスワードを変更したよ！オフラインだから、クラウド連携は次にネットでログインしたときに行われるよ。", "비밀번호가 바뀌었어요! 오프라인이라 클라우드 연결은 다음에 인터넷으로 로그인할 때 이뤄져요.", "Passwort geändert! Du bist offline, die Cloud-Verknüpfung passiert also bei der nächsten Anmeldung mit Internet.", "Palavra-passe mudada! Estás offline, por isso a ligação à nuvem acontece da próxima vez que entrares com internet.", "Пароль изменён! Ты офлайн, поэтому связь с облаком произойдёт при следующем входе с интернетом.", "تم تغيير كلمة المرور! أنت غير متصل، لذا سيحدث الربط بالسحابة في المرة القادمة التي تسجل فيها الدخول مع الإنترنت.", "पासवर्ड बदल गया! तुम ऑफ़लाइन हो, इसलिए क्लाउड लिंक अगली बार इंटरनेट से लॉग इन करने पर होगा।"],
+["Password changed on this device. A cloud account with this username uses a different password, so progress stays on this device for now.", "密码已在这台设备上修改。这个用户名的云端账号用的是另一个密码，所以进度暂时留在这台设备上。", "Contraseña cambiada en este dispositivo. Una cuenta en la nube con este nombre usa otra contraseña, así que el progreso se queda en este dispositivo por ahora.", "Mot de passe changé sur cet appareil. Un compte cloud avec ce nom utilise un autre mot de passe, la progression reste donc sur cet appareil pour l'instant.", "パスワードはこのデバイスで変更されたよ。このユーザー名のクラウドアカウントは別のパスワードを使っているから、進行状況は今はこのデバイスに残るよ。", "비밀번호는 이 기기에서 바뀌었어요. 이 사용자 이름의 클라우드 계정은 다른 비밀번호를 사용해서 진행 상황이 지금은 이 기기에 남아요.", "Passwort auf diesem Gerät geändert. Ein Cloud-Konto mit diesem Namen nutzt ein anderes Passwort, der Fortschritt bleibt also vorerst auf diesem Gerät.", "Palavra-passe mudada neste aparelho. Uma conta na nuvem com este nome usa outra palavra-passe, por isso o progresso fica neste aparelho por agora.", "Пароль изменён на этом устройстве. Облачный аккаунт с этим именем использует другой пароль, поэтому прогресс пока остаётся на этом устройстве.", "تم تغيير كلمة المرور على هذا الجهاز. حساب سحابي بهذا الاسم يستخدم كلمة مرور مختلفة، لذا يبقى التقدم على هذا الجهاز في الوقت الحالي.", "पासवर्ड इस डिवाइस पर बदल गया। इस यूज़रनेम का क्लाउड खाता दूसरा पासवर्ड इस्तेमाल करता है, इसलिए प्रगति अभी इस डिवाइस पर रहती है।"],
+["Password changed! Cloud linking did not work just now — it will try again next login.", "密码已修改！云端连接这次没成功 — 下次登录会再试。", "¡Contraseña cambiada! La vinculación a la nube no funcionó ahora: se intentará de nuevo en el próximo inicio de sesión.", "Mot de passe changé ! La liaison au cloud n'a pas marché cette fois — elle réessaiera à la prochaine connexion.", "パスワードを変更したよ！クラウド連携が今回はうまくいかなかったよ — 次のログインでまた試すよ。", "비밀번호가 바뀌었어요! 클라우드 연결이 이번에는 안 됐어요 — 다음 로그인 때 다시 시도해요.", "Passwort geändert! Die Cloud-Verknüpfung hat diesmal nicht geklappt — sie versucht es bei der nächsten Anmeldung wieder.", "Palavra-passe mudada! A ligação à nuvem não funcionou agora — tenta outra vez no próximo início de sessão.", "Пароль изменён! Связь с облаком сейчас не удалась — попробует снова при следующем входе.", "تم تغيير كلمة المرور! لم يعمل الربط بالسحابة الآن — سيحاول مرة أخرى عند تسجيل الدخول التالي.", "पासवर्ड बदल गया! क्लाउड लिंक अभी काम नहीं किया — अगले लॉग इन पर फिर कोशिश होगी।"]
 ];
 var DICTS={zh:ZH};
 FULL.forEach(function(row){ZH[row[0]]=row[1]});
